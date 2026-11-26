@@ -32,7 +32,7 @@
     if (ready) return true;
     if (loadFromInline()) return true;
 
-    const res = await fetch(url || "./openings.json");
+    const res = await fetch(url || "./data/openings.json");
     if (!res.ok) throw new Error("Não foi possível carregar openings.json");
     const entries = await res.json();
     return ingest(entries);

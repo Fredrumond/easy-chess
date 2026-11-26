@@ -1,10 +1,10 @@
 /**
  * Cliente UCI do Stockfish 19 lite (single-thread).
- * Arquivos: stockfish-19-lite-single.js + .wasm (GPL-3.0).
+ * Arquivos: vendor/stockfish-19-lite-single.js + .wasm (GPL-3.0).
  * Uma busca por vez; um pedido novo interrompe o anterior.
  */
 (function (global) {
-  const WORKER_URL = "./stockfish-19-lite-single.js";
+  const WORKER_URL = "./vendor/stockfish-19-lite-single.js";
 
   function linesOf(data) {
     if (typeof data !== "string") return [];
