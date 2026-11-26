@@ -210,7 +210,7 @@ function renderCompare() {
         </span>
         <button type="button" id="btn-goto-diverge">Ir à divergência</button>
       </div>`
-    : `<div class="divergence-banner" style="border-color:var(--accent);background:#243328;color:#cfe8cf">
+    : `<div class="divergence-banner same">
         <span>
           <span style="display:inline-block;width:0.7rem;height:0.7rem;border-radius:3px;background:var(--pat-padrao);vertical-align:-1px;margin-right:0.25rem"></span>
           Mesmo caminho nos lances exibidos (todo o trecho em <strong>padrão</strong>).

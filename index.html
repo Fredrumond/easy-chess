@@ -3,172 +3,313 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Easy Chess — Partidas</title>
+  <title>Easy Chess</title>
   <link rel="stylesheet" href="./css/app.css" />
+  <script>
+    try {
+      var theme = localStorage.getItem("easy-chess-theme");
+      document.documentElement.dataset.theme = theme === "dark" ? "dark" : "light";
+      if (localStorage.getItem("easy-chess-nav-collapsed") === "1") document.documentElement.classList.add("nav-collapsed");
+    } catch (e) {
+      document.documentElement.dataset.theme = "light";
+    }
+  </script>
   <script src="./vendor/chess.min.js"></script>
   <script src="./data/openings-data.js"></script>
   <script src="./js/openings.js"></script>
   <script src="./data/fichas-data.js"></script>
   <script src="./js/engine.js"></script>
 </head>
-<body>
-  <div class="status-banner" id="status-banner"></div>
-
-  <header class="app-header">
-    <h1><span>Easy Chess</span></h1>
-    <div class="actions">
-      <button type="button" id="btn-stats" aria-pressed="false">Estatísticas</button>
-      <button type="button" id="btn-study" aria-pressed="false">Estudo</button>
-      <button type="button" id="btn-cards" aria-pressed="false">Fichas</button>
-      <button type="button" id="btn-explorer" aria-pressed="false">Explorador</button>
-      <label class="me-field" title="Seu nome no PGN (para vitória/derrota)">
-        Eu
-        <input type="text" id="my-name" placeholder="seu nick" />
-      </label>
-      <label class="btn primary" for="file-input">Importar PGN</label>
-      <button type="button" id="btn-export">Exportar JSON</button>
-      <button type="button" id="btn-export-pgn">Exportar PGN</button>
-      <label class="btn" for="backup-input">Restaurar JSON</label>
-      <button type="button" id="btn-compare">Comparar</button>
-      <button type="button" class="danger" id="btn-clear">Limpar</button>
-      <input type="file" id="file-input" accept=".pgn,.txt,text/plain,application/x-chess-pgn,*/*" multiple />
-      <input type="file" id="backup-input" accept=".json,application/json" />
-    </div>
-  </header>
-
-  <main class="layout">
-    <aside class="sidebar">
-      <div class="sidebar-head">
-        <h2>Partidas</h2>
-        <p class="count" id="game-count">0 partidas</p>
-        <div class="filters" id="filters">
-          <input type="search" id="filter-text" placeholder="Buscar jogador, ECO, abertura…" />
-          <input type="search" id="filter-moves" placeholder="Linha: 1. d4 e5 2. Nc3 Nf6" autocomplete="off" spellcheck="false" title="Padrão de lances. Recomendado: 1. d4 e5 2. Nc3 Nf6. Também aceita 1 d4 - e5, 2...Nf6, d4 c4 (em qualquer ponto da partida) e * no lugar de um lance." />
-          <p class="filter-hint" id="filter-moves-hint"></p>
-          <div class="filters-row">
-            <select id="filter-color" title="Minha cor">
-              <option value="all">Minha cor: todas</option>
-              <option value="white">Eu de brancas</option>
-              <option value="black">Eu de pretas</option>
-            </select>
-            <select id="filter-result" title="Resultado">
-              <option value="all">Resultado: todos</option>
-              <option value="win">Vitórias</option>
-              <option value="loss">Derrotas</option>
-              <option value="draw">Empates</option>
-            </select>
-          </div>
-          <div class="filters-row date-row">
-            <label title="Data inicial (inclusive)">
-              De
-              <input type="date" id="filter-date-from" />
-            </label>
-            <label title="Data final (inclusive)">
-              Até
-              <input type="date" id="filter-date-to" />
-            </label>
-          </div>
-          <select id="filter-opening" title="Aberturas presentes nas partidas já filtradas por cor, resultado, data, busca e linha">
-            <option value="all">Abertura: todas</option>
-          </select>
-          <select id="filter-diverge" title="Ponto de divergência em relação à linha mais comum do grupo filtrado">
-            <option value="all">Divergência: todas</option>
-          </select>
-        </div>
-        <div class="sidebar-tools">
-          <button type="button" id="btn-select-all">Selecionar visíveis</button>
-          <button type="button" id="btn-select-none">Limpar seleção</button>
-        </div>
-        <div class="legend">
-          <span><i style="background:var(--pat-padrao)"></i>padrão</span>
-          <span><i style="background:var(--pat-ideia)"></i>ideia</span>
-          <span><i style="background:var(--pat-erro)"></i>erro</span>
-          <span><i style="background:var(--pat-critico)"></i>crítico</span>
-          <span><i style="background:var(--pat-ok)"></i>ok</span>
-        </div>
+<body data-page="home">
+  <div class="shell">
+    <aside class="nav" id="nav" aria-label="Menu principal">
+      <div class="nav-head">
+        <a class="nav-brand" href="#/inicio" title="Easy Chess">
+          <span class="nav-logo">♞</span>
+          <span class="nav-text">Easy Chess</span>
+        </a>
+        <button type="button" class="nav-collapse icon-btn" id="nav-collapse" title="Recolher menu (Ctrl+B)" aria-label="Recolher menu">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+        </button>
       </div>
-      <ul class="game-list" id="game-list"></ul>
+
+      <nav class="nav-list">
+        <a href="#/inicio" data-nav="home" title="Início">
+          <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+          <span class="nav-text">Início</span>
+        </a>
+        <a href="#/partidas" data-nav="games" title="Partidas">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+          <span class="nav-text">Partidas</span>
+          <span class="nav-count" id="nav-games-count"></span>
+        </a>
+
+        <p class="nav-section nav-text">Análise</p>
+        <a href="#/estatisticas" data-nav="stats" title="Estatísticas">
+          <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+          <span class="nav-text">Estatísticas</span>
+        </a>
+        <a href="#/explorador" data-nav="explorer" title="Explorador">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>
+          <span class="nav-text">Explorador</span>
+        </a>
+
+        <p class="nav-section nav-text">Treino</p>
+        <a href="#/estudo" data-nav="study" title="Estudo de erros">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>
+          <span class="nav-text">Estudo</span>
+        </a>
+        <a href="#/fichas" data-nav="cards" title="Fichas">
+          <svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M8 7h6"/></svg>
+          <span class="nav-text">Fichas</span>
+        </a>
+
+        <p class="nav-section nav-text">Conta</p>
+        <a href="#/dados" data-nav="data" title="Dados e backup">
+          <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="2.5"/><path d="M4 5.5v13c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-13"/><path d="M4 12c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5"/></svg>
+          <span class="nav-text">Dados</span>
+        </a>
+      </nav>
+
+      <div class="nav-foot">
+        <button type="button" class="nav-theme" id="nav-theme" aria-pressed="false" title="Tema escuro">
+          <svg class="theme-moon" viewBox="0 0 24 24"><path d="M21 14.5A8.5 8.5 0 1 1 9.5 3a7 7 0 0 0 11.5 11.5z"/></svg>
+          <svg class="theme-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <span class="nav-text">Tema escuro</span>
+        </button>
+        <label class="btn primary nav-import" for="file-input" title="Importar PGN">
+          <svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          <span class="nav-text">Importar PGN</span>
+        </label>
+        <a class="nav-user" href="#/dados" title="Seu nick">
+          <span class="nav-avatar" id="nav-avatar">?</span>
+          <span class="nav-text">
+            <strong id="nav-user-name">—</strong>
+            <small>seu nick no PGN</small>
+          </span>
+        </a>
+      </div>
     </aside>
+    <div class="nav-scrim" id="nav-scrim"></div>
 
-    <section class="workspace" id="workspace">
-      <div class="viewer empty-state" id="viewer">
-        <div class="drop-zone" id="drop-zone">
-          <p>Arraste um arquivo <strong>.pgn</strong> aqui</p>
-          <p style="margin-top:0.5rem;font-size:0.85rem">ou use <strong>Importar PGN</strong></p>
+    <div class="main">
+      <header class="topbar">
+        <button type="button" class="icon-btn" id="nav-open" aria-label="Abrir menu">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <span class="topbar-title" id="topbar-title">Início</span>
+      </header>
+
+      <div class="status-banner" id="status-banner"></div>
+
+      <section id="home-page" class="page" aria-label="Início">
+        <div class="page-wrap" id="home-root"></div>
+      </section>
+
+      <section id="games-page" class="page" aria-label="Partidas">
+        <div class="layout">
+          <aside class="sidebar">
+            <div class="sidebar-head">
+              <div class="sidebar-title">
+                <h2>Partidas</h2>
+                <p class="count" id="game-count">0 partidas</p>
+              </div>
+              <div class="filters" id="filters">
+                <input type="search" id="filter-text" placeholder="Buscar jogador, ECO, abertura…" />
+                <input type="search" id="filter-moves" placeholder="Linha: 1. d4 e5 2. Nc3 Nf6" autocomplete="off" spellcheck="false" title="Padrão de lances. Recomendado: 1. d4 e5 2. Nc3 Nf6. Também aceita 1 d4 - e5, 2...Nf6, d4 c4 (em qualquer ponto da partida) e * no lugar de um lance." />
+                <p class="filter-hint" id="filter-moves-hint"></p>
+                <details class="filters-more" id="filters-more">
+                  <summary>Mais filtros <span class="filters-badge" id="filters-badge"></span></summary>
+                  <div class="filters-body">
+                    <div class="filters-row">
+                      <select id="filter-color" title="Minha cor">
+                        <option value="all">Minha cor: todas</option>
+                        <option value="white">Eu de brancas</option>
+                        <option value="black">Eu de pretas</option>
+                      </select>
+                      <select id="filter-result" title="Resultado">
+                        <option value="all">Resultado: todos</option>
+                        <option value="win">Vitórias</option>
+                        <option value="loss">Derrotas</option>
+                        <option value="draw">Empates</option>
+                      </select>
+                    </div>
+                    <div class="filters-row date-row">
+                      <label title="Data inicial (inclusive)">
+                        De
+                        <input type="date" id="filter-date-from" />
+                      </label>
+                      <label title="Data final (inclusive)">
+                        Até
+                        <input type="date" id="filter-date-to" />
+                      </label>
+                    </div>
+                    <select id="filter-opening" title="Aberturas presentes nas partidas já filtradas por cor, resultado, data, busca e linha">
+                      <option value="all">Abertura: todas</option>
+                    </select>
+                    <select id="filter-diverge" title="Ponto de divergência em relação à linha mais comum do grupo filtrado">
+                      <option value="all">Divergência: todas</option>
+                    </select>
+                  </div>
+                </details>
+              </div>
+              <div class="sidebar-tools">
+                <button type="button" id="btn-select-all" title="Marcar todas as partidas visíveis para comparar">Marcar visíveis</button>
+                <button type="button" id="btn-select-none">Desmarcar</button>
+                <button type="button" class="primary" id="btn-compare">Comparar</button>
+              </div>
+            </div>
+            <ul class="game-list" id="game-list"></ul>
+          </aside>
+
+          <section class="workspace" id="workspace">
+            <div class="viewer empty-state" id="viewer">
+              <div class="drop-zone" id="drop-zone">
+                <p>Arraste um arquivo <strong>.pgn</strong> aqui</p>
+                <p style="margin-top:0.5rem;font-size:0.85rem">ou use <strong>Importar PGN</strong></p>
+              </div>
+            </div>
+          </section>
         </div>
-      </div>
-    </section>
-  </main>
+      </section>
 
-  <section id="stats-page" aria-label="Estatísticas">
-    <div class="stats-wrap" id="stats-root"></div>
-  </section>
+      <section id="stats-page" class="page" aria-label="Estatísticas">
+        <div class="stats-wrap" id="stats-root"></div>
+      </section>
 
-  <section id="study-page" aria-label="Estudo de erros">
-    <div class="study-wrap">
-      <div class="study-head">
-        <h2>Estudo de erros</h2>
-        <p>Escolha uma formação e a cor com que você joga. O motor confere a linha e, em cada partida sua que começa assim, segue a continuação até a primeira imprecisão, erro ou crítico. O relatório fica salvo neste navegador: abrir de novo não roda o motor. As marcas das partidas não mudam.</p>
-      </div>
-      <form id="study-form" class="study-form">
-        <label>
-          Formação
-          <input id="study-line" type="text" placeholder="1. d4 d5 2. Bf4" autocomplete="off" spellcheck="false" />
-        </label>
-        <label>
-          Eu jogo de
-          <select id="study-color">
-            <option value="white">Brancas</option>
-            <option value="black">Pretas</option>
-          </select>
-        </label>
-        <button type="submit" id="study-go" class="primary">Analisar</button>
-        <button type="button" id="study-stop" hidden>Parar</button>
-      </form>
-      <p class="study-progress" id="study-progress"></p>
-      <div id="study-drill" hidden></div>
-      <div id="study-body"></div>
-      <div id="study-reports" class="study-reports"></div>
-    </div>
-  </section>
-
-  <section id="cards-page" aria-label="Fichas de estudo">
-    <div class="cards-wrap">
-      <nav class="cards-menu" id="cards-menu" aria-label="Fichas"></nav>
-      <div id="cards-root"></div>
-    </div>
-  </section>
-
-  <section id="explorer-page" aria-label="Explorador de partidas">
-    <div class="explorer-wrap">
-      <div class="explorer-head">
-        <div>
-          <h2>Explorador de partidas</h2>
-          <p>Escolha a cor com que você jogou. Só entram partidas em que o seu nome está dessa cor. Jogue no tabuleiro para ver o que mais saiu, o resultado e as partidas que chegaram na posição.</p>
-        </div>
-        <div class="explorer-tools">
-          <div class="explorer-side" role="group" aria-label="Cor com que eu joguei">
-            <span>Eu de</span>
-            <button type="button" data-ex-color="white" class="on" aria-pressed="true">Brancas</button>
-            <button type="button" data-ex-color="black" aria-pressed="false">Pretas</button>
+      <section id="study-page" class="page" aria-label="Estudo de erros">
+        <div class="study-wrap">
+          <div class="study-head">
+            <h2>Estudo de erros</h2>
+            <p>Escolha uma formação e a cor com que você joga. O motor confere a linha e, em cada partida sua que começa assim, segue a continuação até a primeira imprecisão, erro ou crítico. O relatório fica salvo neste navegador: abrir de novo não roda o motor. As marcas das partidas não mudam.</p>
           </div>
-          <p class="explorer-base" id="explorer-base"></p>
+          <form id="study-form" class="study-form">
+            <label>
+              Formação
+              <input id="study-line" type="text" placeholder="1. d4 d5 2. Bf4" autocomplete="off" spellcheck="false" />
+            </label>
+            <label>
+              Eu jogo de
+              <select id="study-color">
+                <option value="white">Brancas</option>
+                <option value="black">Pretas</option>
+              </select>
+            </label>
+            <button type="submit" id="study-go" class="primary">Analisar</button>
+            <button type="button" id="study-stop" hidden>Parar</button>
+          </form>
+          <p class="study-progress" id="study-progress"></p>
+          <div id="study-drill" hidden></div>
+          <div id="study-body"></div>
+          <div id="study-reports" class="study-reports"></div>
         </div>
-      </div>
-      <div class="explorer-layout">
-        <div class="explorer-board-col">
-          <div class="board-wrap" id="explorer-board"></div>
-          <p class="explorer-opening" id="explorer-opening"></p>
-          <div class="controls" id="explorer-controls"></div>
-          <div class="explorer-line" id="explorer-line"></div>
+      </section>
+
+      <section id="cards-page" class="page" aria-label="Fichas de estudo">
+        <div class="cards-wrap">
+          <nav class="cards-menu" id="cards-menu" aria-label="Fichas"></nav>
+          <div id="cards-root"></div>
         </div>
-        <div class="explorer-panels">
-          <div id="explorer-moves"></div>
-          <div id="explorer-refs"></div>
+      </section>
+
+      <section id="explorer-page" class="page" aria-label="Explorador de partidas">
+        <div class="explorer-wrap">
+          <div class="explorer-head">
+            <div>
+              <h2>Explorador de partidas</h2>
+              <p>Escolha a cor com que você jogou. Só entram partidas em que o seu nome está dessa cor. Jogue no tabuleiro para ver o que mais saiu, o resultado e as partidas que chegaram na posição.</p>
+            </div>
+            <div class="explorer-tools">
+              <div class="explorer-side" role="group" aria-label="Cor com que eu joguei">
+                <span>Eu de</span>
+                <button type="button" data-ex-color="white" class="on" aria-pressed="true">Brancas</button>
+                <button type="button" data-ex-color="black" aria-pressed="false">Pretas</button>
+              </div>
+              <p class="explorer-base" id="explorer-base"></p>
+            </div>
+          </div>
+          <div class="explorer-layout">
+            <div class="explorer-board-col">
+              <div class="board-wrap" id="explorer-board"></div>
+              <p class="explorer-opening" id="explorer-opening"></p>
+              <div class="controls" id="explorer-controls"></div>
+              <div class="explorer-line" id="explorer-line"></div>
+            </div>
+            <div class="explorer-panels">
+              <div id="explorer-moves"></div>
+              <div id="explorer-refs"></div>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
+
+      <section id="data-page" class="page" aria-label="Dados e backup">
+        <div class="page-wrap">
+          <h1 class="page-title">Dados</h1>
+
+          <div class="panel">
+            <div class="panel-row">
+              <div>
+                <h3>Seu nick</h3>
+                <p>Nome como aparece no PGN. É ele que define vitória, derrota e a sua cor.</p>
+              </div>
+              <input type="text" id="my-name" class="field" placeholder="seu nick" />
+            </div>
+          </div>
+
+          <h2 class="panel-label">Partidas</h2>
+          <div class="panel">
+            <div class="panel-row">
+              <div>
+                <h3>Importar PGN</h3>
+                <p>Só entram partidas mais novas que as já salvas. Também dá para arrastar o arquivo em qualquer lugar da tela.</p>
+              </div>
+              <label class="btn primary" for="file-input">Importar PGN</label>
+            </div>
+            <div class="panel-row">
+              <div>
+                <h3>Exportar PGN anotado</h3>
+                <p>Exporta as partidas que estão visíveis com os filtros atuais, com as suas marcações.</p>
+              </div>
+              <button type="button" id="btn-export-pgn">Exportar PGN</button>
+            </div>
+          </div>
+
+          <h2 class="panel-label">Backup</h2>
+          <div class="panel">
+            <div class="panel-row">
+              <div>
+                <h3>Exportar backup</h3>
+                <p>Arquivo JSON com todas as partidas, marcações e análises do motor.</p>
+              </div>
+              <button type="button" id="btn-export">Exportar JSON</button>
+            </div>
+            <div class="panel-row">
+              <div>
+                <h3>Restaurar backup</h3>
+                <p>Substitui a base atual pelo conteúdo do JSON.</p>
+              </div>
+              <label class="btn" for="backup-input">Restaurar JSON</label>
+            </div>
+          </div>
+
+          <h2 class="panel-label">Zona de perigo</h2>
+          <div class="panel danger-zone">
+            <div class="panel-row">
+              <div>
+                <h3>Apagar todas as partidas</h3>
+                <p>Remove a base salva neste navegador. Faça um backup antes.</p>
+              </div>
+              <button type="button" class="danger" id="btn-clear">Apagar tudo</button>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
-  </section>
+  </div>
+
+  <input type="file" id="file-input" accept=".pgn,.txt,text/plain,application/x-chess-pgn,*/*" multiple />
+  <input type="file" id="backup-input" accept=".json,application/json" />
 
   <div class="toast" id="toast" role="status"></div>
 

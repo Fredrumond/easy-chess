@@ -18,7 +18,6 @@ export function createStudyPage(deps) {
     showToast,
     onOpenGame,
     getFilterLine,
-    button,
   } = deps;
 
 const STUDY_DEPTH = 16;
@@ -1524,16 +1523,8 @@ function showDrillAnswer() {
 
 
 
-  function paintBtn() {
-    if (!button) return;
-    button.textContent = studyOpen ? "Partidas" : "Estudo";
-    button.classList.toggle("active-mode", studyOpen);
-    button.setAttribute("aria-pressed", studyOpen ? "true" : "false");
-  }
-
   function setOpen(next) {
     studyOpen = !!next;
-    document.body.classList.toggle("show-study", studyOpen);
     if (studyOpen) {
       cancelStudy();
       renderStudy();
@@ -1545,18 +1536,6 @@ function showDrillAnswer() {
       }
       if (drill && drill.status === "checking") resetDrillItem();
     }
-    paintBtn();
-  }
-
-  function dismiss() {
-    studyOpen = false;
-    studyPageGen++;
-    document.body.classList.remove("show-study");
-    if (studyState.status === "running") {
-      studyState.status = studyState.rows.length ? "done" : "idle";
-      studyState.progress = "";
-    }
-    paintBtn();
   }
 
   function presetForm(line, color) {
@@ -1662,7 +1641,6 @@ document.getElementById("study-page").addEventListener("click", (event) => {
   return {
     isOpen: () => studyOpen,
     setOpen,
-    dismiss,
     render: renderStudy,
     presetForm,
     handleKey,

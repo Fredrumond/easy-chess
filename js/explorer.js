@@ -3,7 +3,7 @@ import { getChess } from "./chess.js";
 import { renderBoard } from "./board.js";
 
 export function createExplorerPage(deps) {
-  const { getGames, getMyName, myColor, getGameSans, button, onOpenGame } = deps;
+  const { getGames, getMyName, myColor, getGameSans, onOpenGame } = deps;
   let explorerOpen = false;
 let explorerColor = "white";
 let explorerChess = null;
@@ -302,25 +302,12 @@ function invalidateExplorerIndex() {
   }
 }
 
-function paintExplorerBtn() {
-  if (!button) return;
-  button.textContent = explorerOpen ? "Partidas" : "Explorador";
-  button.classList.toggle("active-mode", explorerOpen);
-  button.setAttribute("aria-pressed", explorerOpen ? "true" : "false");
-}
-
 function setExplorerOpen(open) {
   explorerOpen = open;
-  if (open) {
-    if (!explorerChess) resetExplorerLine();
-    document.body.classList.add("show-explorer");
-    ensureExplorerIndex();
-    window.scrollTo(0, 0);
-  } else {
-    document.body.classList.remove("show-explorer");
-  }
-  paintExplorerBtn();
-  if (open) renderExplorer();
+  if (!open) return;
+  if (!explorerChess) resetExplorerLine();
+  ensureExplorerIndex();
+  renderExplorer();
 }
 
 function explorerOpeningHtml() {

@@ -66,18 +66,8 @@ function cardLineText(card, key) {
   return line.moves.map((m, i) => (i % 2 === 0 ? `${i / 2 + 1}. ` : "") + m.san).join(" ");
 }
 
-function paintCardsBtn() {
-  const btn = document.getElementById("btn-cards");
-  if (!btn) return;
-  btn.textContent = cardsOpen ? "Partidas" : "Fichas";
-  btn.classList.toggle("active-mode", cardsOpen);
-  btn.setAttribute("aria-pressed", cardsOpen ? "true" : "false");
-}
-
 function setCardsOpen(open) {
   cardsOpen = open;
-  document.body.classList.toggle("show-cards", open);
-  paintCardsBtn();
   if (open) renderCards();
 }
 

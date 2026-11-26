@@ -2,7 +2,7 @@ import { escapeHtml } from "./util.js";
 import { parseHeaders, playedAtFromParts, momentEnd } from "./pgn.js";
 
 export function createStatsPage(deps) {
-  const { getGames, getMyName, myColor, outcomeForMe, button } = deps;
+  const { getGames, getMyName, myColor, outcomeForMe } = deps;
   let statsOpen = false;
 let statsSpeed = null;
 let statsColor = "all";
@@ -523,9 +523,9 @@ function renderRatingChart(points) {
     <svg class="stats-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Evolução do rating">
       <defs>
         <linearGradient id="stats-area" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#6fd0e6" stop-opacity="0.5"/>
-          <stop offset="72%" stop-color="#6fd0e6" stop-opacity="0.08"/>
-          <stop offset="100%" stop-color="#6fd0e6" stop-opacity="0"/>
+          <stop offset="0%" class="stats-area-stop" stop-color="var(--chart)" stop-opacity="0.45"/>
+          <stop offset="72%" class="stats-area-stop" stop-color="var(--chart)" stop-opacity="0.08"/>
+          <stop offset="100%" class="stats-area-stop" stop-color="var(--chart)" stop-opacity="0"/>
         </linearGradient>
       </defs>
       ${grids}
@@ -534,7 +534,7 @@ function renderRatingChart(points) {
       <circle class="stats-dot" r="5" visibility="hidden"/>
       ${
         points.length === 1
-          ? `<circle cx="${points[0]._x.toFixed(1)}" cy="${points[0]._y.toFixed(1)}" r="5.5" fill="#7ad4ea" stroke="#fff" stroke-width="2"/>`
+          ? `<circle class="stats-dot" cx="${points[0]._x.toFixed(1)}" cy="${points[0]._y.toFixed(1)}" r="5.5"/>`
           : ""
       }
       ${labels}
@@ -740,17 +740,8 @@ function renderStats() {
   bindStatsChart(root, points);
 }
 
-  function paintBtn() {
-    if (!button) return;
-    button.textContent = statsOpen ? "Partidas" : "Estatísticas";
-    button.classList.toggle("active-mode", statsOpen);
-    button.setAttribute("aria-pressed", statsOpen ? "true" : "false");
-  }
-
   function setOpen(next) {
     statsOpen = !!next;
-    document.body.classList.toggle("show-stats", statsOpen);
-    paintBtn();
     if (statsOpen) renderStats();
   }
 

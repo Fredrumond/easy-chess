@@ -28,6 +28,8 @@ import { createCardsPage } from "./cards.js";
 import { createExplorerPage } from "./explorer.js";
 import { createCompare } from "./compare.js";
 import { createStudyPage } from "./study.js";
+import { createHomePage } from "./home.js";
+import { createNav } from "./nav.js";
 
 
 const els = {
@@ -35,9 +37,6 @@ const els = {
   exportBtn: document.getElementById("btn-export"),
   exportPgnBtn: document.getElementById("btn-export-pgn"),
   compareBtn: document.getElementById("btn-compare"),
-  statsBtn: document.getElementById("btn-stats"),
-  studyBtn: document.getElementById("btn-study"),
-  explorerBtn: document.getElementById("btn-explorer"),
   selectAllBtn: document.getElementById("btn-select-all"),
   selectNoneBtn: document.getElementById("btn-select-none"),
   fileInput: document.getElementById("file-input"),
@@ -57,6 +56,7 @@ const els = {
   filterDateTo: document.getElementById("filter-date-to"),
   filterOpening: document.getElementById("filter-opening"),
   filterDiverge: document.getElementById("filter-diverge"),
+  filtersBadge: document.getElementById("filters-badge"),
 };
 
 const { showToast, showBanner } = createFeedback(els);
@@ -768,7 +768,20 @@ function setPattern(gameId, ply, patternId) {
   persist();
 }
 
+function paintFiltersBadge() {
+  const extra = [
+    filters.color !== "all",
+    filters.result !== "all",
+    !!filters.dateFrom,
+    !!filters.dateTo,
+    filters.opening !== "all",
+    filters.diverge !== "all",
+  ].filter(Boolean).length;
+  els.filtersBadge.textContent = extra ? String(extra) : "";
+}
+
 function renderList() {
+  paintFiltersBadge();
   const visible = filteredGames();
   const n = games.length;
   const v = visible.length;
@@ -830,13 +843,12 @@ function renderList() {
 function patternButtonsHtml() {
   return `
     <div class="pattern-bar" id="pattern-bar">
-      <span class="label">Marcar padrão</span>
+      <span class="label" title="Clique com o botão direito num lance para aplicar a marca escolhida. O motor marca ok, erro e crítico sozinho.">Marcar</span>
       ${PATTERNS.map(
         (p) =>
-          `<button type="button" class="pat-btn ${activePattern === p.id ? "selected" : ""}" data-pat="${p.id}" title="${p.label}"></button>`
+          `<button type="button" class="pat-btn ${activePattern === p.id ? "selected" : ""}" data-pat="${p.id}" title="${p.label}"><i></i>${p.label}</button>`
       ).join("")}
-      <button type="button" class="pat-btn ${activePattern === "" ? "selected" : ""}" data-pat="" title="Apagar marcação"></button>
-      <span style="font-size:0.75rem;color:var(--muted)">motor marca ok, erro e crítico · direito troca a marca</span>
+      <button type="button" class="pat-btn ${activePattern === "" ? "selected" : ""}" data-pat="" title="Apagar marcação"><i></i>Apagar</button>
     </div>`;
 }
 
@@ -954,8 +966,9 @@ function paintEval(row, orientation) {
   const whiteBottom = orientation !== "black";
   const share = whiteShare(row.wcp || 0);
   const bottomPct = whiteBottom ? share : 100 - share;
-  const light = "#f3f0e6";
-  const dark = "#121212";
+  const styles = getComputedStyle(document.documentElement);
+  const light = styles.getPropertyValue("--eval-light").trim() || "#f3f0e6";
+  const dark = styles.getPropertyValue("--eval-dark").trim() || "#121212";
   fill.style.height = bottomPct.toFixed(1) + "%";
   fill.style.background = whiteBottom ? light : dark;
   bar.style.background = whiteBottom ? dark : light;
@@ -1329,12 +1342,25 @@ function renderViewer() {
 }
 
 
+const nav = createNav();
+
+const homePage = createHomePage({
+  getGames: () => games,
+  getMyName: () => myName,
+  myColor,
+  outcomeForMe,
+  navigate,
+  onOpenGame(id) {
+    navigate("games");
+    selectGame(id);
+  },
+});
+
 const statsPage = createStatsPage({
   getGames: () => games,
   getMyName: () => myName,
   myColor,
   outcomeForMe,
-  button: els.statsBtn,
 });
 
 const cardsPage = createCardsPage({
@@ -1342,10 +1368,11 @@ const cardsPage = createCardsPage({
     els.filterMoves.value = card.filterLine;
     els.filterColor.value = card.color === "black" ? "black" : "white";
     readFiltersFromUi();
+    navigate("games");
     showToast(`Partidas filtradas: ${card.title}.`);
   },
   onStudy(card) {
-    setStudyOpen(true);
+    navigate("study");
     studyPage.presetForm(card.studyLine, card.color === "black" ? "black" : "white");
   },
 });
@@ -1355,12 +1382,10 @@ const explorerPage = createExplorerPage({
   getMyName: () => myName,
   myColor,
   getGameSans,
-  button: els.explorerBtn,
   onOpenGame(id, ply) {
-    setExplorerOpen(false);
+    navigate("games");
     selectGame(id);
     goToPly(ply);
-    window.scrollTo(0, 0);
   },
 });
 
@@ -1407,59 +1432,61 @@ const studyPage = createStudyPage({
   getEngine: () => engineClient,
   showToast,
   onOpenGame(id, ply) {
-    setStudyOpen(false);
+    navigate("games");
     selectGame(id);
     goToPly(ply);
   },
   getFilterLine: () => (els.filterMoves && els.filterMoves.value.trim()) || "",
-  button: els.studyBtn,
 });
 
-function setStatsOpen(open) {
-  if (open && studyPage.isOpen()) studyPage.dismiss();
-  if (open && cardsPage.isOpen()) cardsPage.setOpen(false);
-  if (open && explorerPage.isOpen()) explorerPage.setOpen(false);
-  statsPage.setOpen(open);
+const PAGES = {
+  home: { path: "inicio", title: "Início" },
+  games: { path: "partidas", title: "Partidas" },
+  stats: { path: "estatisticas", title: "Estatísticas" },
+  explorer: { path: "explorador", title: "Explorador" },
+  study: { path: "estudo", title: "Estudo" },
+  cards: { path: "fichas", title: "Fichas" },
+  data: { path: "dados", title: "Dados" },
+};
+const screens = { stats: statsPage, study: studyPage, cards: cardsPage, explorer: explorerPage };
+let page = null;
+
+function pageFromHash() {
+  const path = location.hash.replace(/^#\/?/, "");
+  return Object.keys(PAGES).find((key) => PAGES[key].path === path) || "home";
 }
 
-function setStudyOpen(open) {
-  if (open) {
-    if (cardsPage.isOpen()) cardsPage.setOpen(false);
-    if (explorerPage.isOpen()) explorerPage.setOpen(false);
-    statsPage.setOpen(false);
+function showPage(next) {
+  if (next === page) return;
+  page = next;
+  document.body.dataset.page = next;
+  for (const [key, screen] of Object.entries(screens)) {
+    const open = key === next;
+    if (screen.isOpen() !== open) screen.setOpen(open);
   }
-  studyPage.setOpen(open);
+  if (next === "home") homePage.render();
+  nav.setActive(next, PAGES[next].title);
+  document.title = `${PAGES[next].title} · Easy Chess`;
+  window.scrollTo(0, 0);
 }
 
-function setCardsOpen(open) {
-  if (open) {
-    if (studyPage.isOpen()) studyPage.setOpen(false);
-    if (statsPage.isOpen()) statsPage.setOpen(false);
-    if (explorerPage.isOpen()) explorerPage.setOpen(false);
-  }
-  cardsPage.setOpen(open);
+function navigate(next) {
+  showPage(next);
+  const hash = `#/${PAGES[next].path}`;
+  if (location.hash !== hash) location.hash = hash;
 }
 
-function setExplorerOpen(open) {
-  if (open) {
-    if (studyPage.isOpen()) studyPage.setOpen(false);
-    if (statsPage.isOpen()) statsPage.setOpen(false);
-    if (cardsPage.isOpen()) cardsPage.setOpen(false);
-  }
-  explorerPage.setOpen(open);
-}
-
-els.statsBtn.addEventListener("click", () => setStatsOpen(!statsPage.isOpen()));
-if (els.studyBtn) els.studyBtn.addEventListener("click", () => setStudyOpen(!studyPage.isOpen()));
-document.getElementById("btn-cards").addEventListener("click", () => setCardsOpen(!cardsPage.isOpen()));
-if (els.explorerBtn) els.explorerBtn.addEventListener("click", () => setExplorerOpen(!explorerPage.isOpen()));
+window.addEventListener("hashchange", () => showPage(pageFromHash()));
 
 function renderAll() {
   renderList();
   if (mode === "compare") comparePage.render();
   else renderViewer();
+  if (page === "home") homePage.render();
   if (statsPage.isOpen()) statsPage.render();
   if (explorerPage.isOpen()) explorerPage.render();
+  nav.setCount(games.length);
+  nav.setUser(myName);
 }
 
 function bindDropZone(zone) {
@@ -1686,19 +1713,20 @@ document.addEventListener("scroll", hideMoveHint, true);
 document.addEventListener("keydown", (e) => {
   const tag = document.activeElement?.tagName;
   if ((tag === "INPUT" && document.activeElement.type !== "checkbox") || tag === "TEXTAREA" || tag === "SELECT") return;
-  if (cardsPage.isOpen()) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (page === "cards") {
     cardsPage.handleKey(e);
     return;
   }
-  if (studyPage.isOpen()) {
+  if (page === "study") {
     studyPage.handleKey(e);
     return;
   }
-  if (explorerPage.isOpen()) {
+  if (page === "explorer") {
     explorerPage.handleKey(e);
     return;
   }
-  if (statsPage.isOpen()) return;
+  if (page !== "games") return;
 
   if (mode === "compare" && compareIds.size >= 2) {
     comparePage.handleKey(e);
@@ -1756,6 +1784,7 @@ try {
   console.error(err);
 }
 
+showPage(pageFromHash());
 renderAll();
 bootEngine().catch(() => {});
 
