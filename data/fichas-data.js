@@ -1,5 +1,5 @@
-// Fichas de estudo. Lances em SAN (notação inglesa), a partir da posição inicial.
-// Um lance pode ser "SAN" ou ["SAN", "comentário"].
+// Fichas de estudo: o texto de leitura. Cor, linha principal, variantes e o
+// lance seu em cada posição ficam em js/repertoire.js.
 window.STUDY_CARDS = [
   {
     id: "london",
@@ -7,8 +7,6 @@ window.STUDY_CARDS = [
     subtitle: "Repertório sólido e flexível para as brancas",
     color: "white",
     eco: "D00 · D02 · A46 · A48",
-    studyLine: "1. d4 d5 2. Bf4",
-    filterLine: "1. d4 * 2. Bf4",
     overview: [
       "Sistema de abertura com 1.d4 e Bf4: o bispo de casas escuras sai cedo e os peões formam a pirâmide c3–d4–e3. O mesmo arranjo serve contra quase tudo (…d5, …Nf6, …g6, …f5), por isso exige menos teoria que as aberturas principais.",
       "Ser um sistema não quer dizer jogar no automático. As pretas têm respostas ativas (…c5 com …Qb6, …Bd6, …Nh5, …Bf5) e cada uma pede um ajuste concreto.",
@@ -32,116 +30,11 @@ window.STUDY_CARDS = [
     setup: {
       title: "Estrutura básica (linha modelo)",
       note: "Ordem de lances típica contra …d5 e …c5. Clique nos lances para ver o comentário.",
-      moves: [
-        ["d4", "Ocupa o centro e controla e5 e c5."],
-        "d5",
-        ["Bf4", "O bispo sai antes de e3. Se jogar e3 primeiro, ele fica preso atrás dos próprios peões."],
-        "Nf6",
-        ["e3", "Reforça d4 e libera o bispo f1."],
-        "c5",
-        ["c3", "Fecha a pirâmide c3–d4–e3. Se as pretas trocarem em d4, você retoma com peão e mantém o centro."],
-        "Nc6",
-        ["Nd2", "Cavalo em d2, não em c3: não bloqueia o peão c3 e apoia e4 e Nf3–e5."],
-        "e6",
-        ["Ngf3", "Completa o desenvolvimento dos cavalos e prepara Ne5."],
-        "Bd6",
-        ["Bg3", "Não troque o bispo: mantenha-o. Se …Bxg3, hxg3 abre a coluna h contra o roque preto."],
-        "O-O",
-        ["Bd3", "O bispo mira h7, alvo clássico do ataque no roque."],
-        "b6",
-        ["Ne5", "Casa forte: apoiada por d4 e difícil de expulsar. Daqui saem os planos do meio-jogo."],
-      ],
     },
     structure: [
       "Pirâmide c3–d4–e3: cadeia sólida, com o bispo de casas escuras do lado de fora.",
       "Cavalos em f3 e d2 (não c3), bispo em d3 (ou e2 contra …g6), roque pequeno e h3 quando o bispo precisar de uma casa de fuga em h2.",
       "Casas-chave: e5 (cavalo), e4 (ruptura central) e b2 (ponto fraco depois que o bispo sai de c1).",
-    ],
-    lines: [
-      {
-        title: "…c5 e …Qb6 (ataque a b2)",
-        tag: "comum",
-        idea: "Com o bispo fora de c1, b2 ficou sem defesa. Qb3 defende o peão e oferece a troca de damas. Se …Qxb3, axb3 abre a coluna a para a sua torre.",
-        moves: [
-          "d4", "d5", "Bf4", "c5", "e3", "Nc6", "c3",
-          ["Qb6", "Ataca b2 e, de quebra, pressiona d4."],
-          ["Qb3", "Defende b2. Se …c4, recue com Qc2 e prepare e4."],
-        ],
-      },
-      {
-        title: "Troca cedo em d4 (…cxd4)",
-        tag: "comum",
-        idea: "Retome com exd4: o bispo f4 continua forte, a coluna e se abre e a estrutura lembra um Caro-Kann das Trocas invertido, com um tempo a mais para as brancas.",
-        moves: [
-          "d4", "d5", "Bf4", "c5", "e3",
-          ["cxd4", "Troca antes de você jogar c3."],
-          ["exd4", "Retome com o peão e. cxd4 também é jogável, mas deixa b2 e a coluna c mais expostos."],
-          "Nc6",
-          ["c3", "Volta à pirâmide. Agora o plano é Bd3, Nf3, O-O, Re1 e Ne5."],
-        ],
-      },
-      {
-        title: "…Bd6 desafiando o bispo",
-        tag: "comum",
-        idea: "Não troque em d6: isso desenvolveria a dama preta. Bg3 mantém o bispo, e se …Bxg3, hxg3 abre a coluna h contra h7.",
-        moves: [
-          "d4", "d5", "Bf4", "Nf6", "e3", "e6", "Nf3",
-          ["Bd6", "Oferece a troca dos bispos de casas escuras."],
-          ["Bg3", "Mantém o bispo na diagonal h2–b8."],
-          "O-O",
-          ["Bd3", "Desenvolvimento normal. A dama pode ir a c2 ou e2."],
-        ],
-      },
-      {
-        title: "…Nh5 caçando o bispo",
-        tag: "atenção",
-        idea: "O cavalo em h5 quer o par de bispos. Bg5 (ou Be5) deixa a troca menos favorável e o cavalo fica fora de jogo. Para evitar o lance, jogue h3 a tempo e recue para h2.",
-        moves: [
-          "d4", "d5", "Bf4", "Nf6", "e3", "e6", "Nf3", "c5", "c3", "Nc6", "Nbd2",
-          ["Nh5", "Ameaça …Nxf4."],
-          ["Bg5", "Ataca a dama e evita a troca em f4."],
-          "Be7",
-          "Bxe7",
-          ["Qxe7", "Os bispos saíram, mas o cavalo em h5 ficou mal colocado e precisa voltar."],
-        ],
-      },
-      {
-        title: "Formação Índia do Rei (…g6, …Bg7, …d6)",
-        tag: "plano",
-        idea: "O bispo vai para e2, não d3: com o peão em g6, a diagonal até h7 fica fechada. h3 dá a casa h2 ao bispo f4 quando as pretas prepararem …e5.",
-        moves: [
-          "d4", "Nf6", "Bf4", "g6", "e3", "Bg7", "Nf3", "d6",
-          ["h3", "Casa de fuga em h2 para o bispo f4 e controle de g4."],
-          "O-O",
-          ["Be2", "Desenvolvimento modesto e sólido. Depois vêm O-O e c3 (ou c4)."],
-          "Nbd7",
-          ["O-O", "Contra …e5, Bh2 mantém a pressão em e5."],
-        ],
-      },
-      {
-        title: "Simétrica com …Bf5",
-        tag: "plano",
-        idea: "O bispo preto saiu da ala da dama e deixou b7 sem defesa. c4 seguido de Qb3 pressiona b7 e d5 de uma vez.",
-        moves: [
-          "d4", "d5", "Bf4", "Bf5",
-          ["c4", "Abandona a pirâmide para atacar d5: aqui c4 é mais forte que c3."],
-          "e6",
-          "Nc3",
-          "c6",
-          ["Qb3", "Ataca b7. Depois de …Qb6, c5 ganha espaço com tempo."],
-        ],
-      },
-      {
-        title: "Holandesa (…f5)",
-        tag: "plano",
-        idea: "As pretas controlam e4, mas enfraquecem e5 e a diagonal e8–h5. Use Ne5, h3 e Nbd2. Rupturas com c4 e g4 são boas armas.",
-        moves: [
-          "d4", "f5", "Bf4", "Nf6", "e3", "e6", "Nf3", "Be7",
-          ["h3", "Casa h2 para o bispo e preparação de g4 em alguns casos."],
-          "O-O",
-          ["Bd3", "Pressiona f5. Depois vêm Nbd2, c3 e O-O."],
-        ],
-      },
     ],
     plans: [
       {
@@ -261,8 +154,6 @@ window.STUDY_CARDS = [
     subtitle: "Solidez e contra-ataque para as pretas contra 1.e4",
     color: "black",
     eco: "C41",
-    studyLine: "1. e4 e5 2. Nf3 d6",
-    filterLine: "1. e4 e5 2. Nf3 d6",
     overview: [
       "Depois de 1.e4 e5 2.Nf3, as pretas defendem e5 com o peão d em vez do cavalo (2…d6). Na versão moderna, a formação Hanham, o ponto e5 é mantido com …Nf6, …Nbd7, …Be7, …O-O e …c6. A estrutura é compacta e elástica, com três rupturas à disposição: …exd4 seguido de …d5, …b5 e …Re8–Bf8.",
       "O preço é espaço: o bispo e7 fica passivo e as brancas mantêm uma pequena vantagem com jogo correto (o motor dá cerca de +0,5). É uma defesa para quem gosta de manobrar em posições fechadas, não de teoria forçada.",
@@ -287,93 +178,11 @@ window.STUDY_CARDS = [
     setup: {
       title: "Estrutura básica (formação Hanham)",
       note: "Linha principal contra 3.d4. Os comentários explicam os lances das pretas.",
-      moves: [
-        "e4", "e5", "Nf3",
-        ["d6", "Defende e5 com peão. O cavalo b8 fica livre para ir a d7."],
-        "d4",
-        ["Nf6", "Primeiro …Nf6, depois …Nbd7. Com essa ordem você evita a armadilha de 3…Nd7 4.Bc4."],
-        "Nc3",
-        ["Nbd7", "Segundo defensor de e5. Se as brancas trocarem em e5, você retoma com o cavalo ou com o peão."],
-        "Bc4",
-        ["Be7", "Desenvolve e prepara o roque. O bispo também cobre g5 contra Ng5."],
-        "O-O",
-        ["O-O", "Rei seguro. A partir daqui o Bxf7+ das brancas não funciona."],
-        "Re1",
-        ["c6", "Lance-chave: controla d5, abre c7 para a dama e prepara …b5 contra o Bc4."],
-        ["a4", "As brancas impedem …b5. Agora os planos são …Re8–Bf8, …exd4 com …d5 ou …Qc7."],
-      ],
     },
     structure: [
       "Ponto forte em e5, sustentado por d6 e Nd7. O peão c6 controla d5 e b5.",
       "Peças: Nf6, Nbd7, Be7 (mais tarde f8 ou g7), dama em c7 e torre em e8.",
       "Casas-chave: e5 (seu ponto forte), d5 (ruptura central), f7 (ponto fraco) e b5 (expansão na ala da dama).",
-    ],
-    lines: [
-      {
-        title: "4.dxe5 (troca imediata)",
-        tag: "atenção",
-        idea: "A linha mais incômoda. Retome o peão com …Nxe4; depois de Qd5, o cavalo volta para c5. As damas saem e o final fica um pouco melhor para as brancas, mas é seguro se você desenvolver e expulsar o cavalo d5 com …c6.",
-        moves: [
-          "e4", "e5", "Nf3", "d6", "d4", "Nf6",
-          ["dxe5", "Troca antes de …Nbd7."],
-          ["Nxe4", "Recupera o peão na hora."],
-          ["Qd5", "Ataca o cavalo e f7 ao mesmo tempo."],
-          ["Nc5", "Defende f7 pela diagonal e salva o cavalo."],
-          "Bg5", "Be7", "exd6", "Qxd6", "Nc3",
-          ["Qxd5", "Troca as damas. Depois de Nxd5, …Bd6 e …c6 expulsam o cavalo."],
-          "Nxd5", "Bd6",
-        ],
-      },
-      {
-        title: "Ataque com g4",
-        tag: "atenção",
-        idea: "Algumas brancas avançam g4 cedo para expulsar o Nf6. Aceite o peão com …Nxg4; depois de Rg1, volte com …Ngf6 e continue com …c6 e …h6. Não faça o roque pequeno enquanto a coluna g estiver aberta.",
-        moves: [
-          "e4", "e5", "Nf3", "d6", "d4", "Nf6", "Nc3", "Nbd7",
-          ["g4", "Gambito agressivo contra o Nf6."],
-          ["Nxg4", "Aceite: o peão é real."],
-          ["Rg1", "A torre ataca g7 e o cavalo g4."],
-          ["Ngf6", "Volta a defender. O próximo passo é …c6 e …h6, com o rei ainda no centro."],
-        ],
-      },
-      {
-        title: "Variante das trocas (3…exd4)",
-        tag: "comum",
-        idea: "Alternativa à Hanham: entregue o centro em troca de jogo de peças livre. Desenvolvimento rápido com …Nf6, …Be7, …O-O e …Re8, sempre de olho na pressão contra e4.",
-        moves: [
-          "e4", "e5", "Nf3", "d6", "d4",
-          ["exd4", "Troca no centro: posição mais aberta e menos apertada."],
-          "Nxd4", "Nf6", "Nc3", "Be7", "Bc4",
-          ["O-O", "Rei seguro. Atenção ao truque …Nxe4 seguido de …d5 (veja Táticas)."],
-          "O-O",
-        ],
-      },
-      {
-        title: "4.Qxd4 depois de 3…exd4",
-        tag: "comum",
-        idea: "A dama central parece forte, mas vira alvo. …Nc6 ganha tempo atacando-a. Se Bb5 cravar o cavalo, …Bd7 desfaz a cravada.",
-        moves: [
-          "e4", "e5", "Nf3", "d6", "d4", "exd4",
-          ["Qxd4", "Recaptura com a dama."],
-          "Nf6", "Nc3",
-          ["Nc6", "Desenvolve atacando a dama."],
-          "Bb5",
-          ["Bd7", "Desfaz a cravada. O próximo passo é …Be7 e …O-O."],
-        ],
-      },
-      {
-        title: "3.Bc4 (sem d4)",
-        tag: "plano",
-        idea: "Contra 3.Bc4, desenvolva com …Be7 e …Nf6. Não jogue …Bg4 cedo: é o caminho para o mate de Légal (veja Táticas). Se as brancas jogarem d4, a troca …exd4 leva a posições da variante das trocas, e o truque …Nxe4 com …d5 também funciona aqui.",
-        moves: [
-          "e4", "e5", "Nf3", "d6",
-          ["Bc4", "O bispo mira f7."],
-          ["Be7", "Cobre g5 e prepara o roque."],
-          "d4", "exd4", "Nxd4", "Nf6", "Nc3",
-          ["O-O", "Desenvolvimento completo; o Bc4 fica sem alvo em f7."],
-          "O-O",
-        ],
-      },
     ],
     plans: [
       {

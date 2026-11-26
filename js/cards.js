@@ -1,5 +1,6 @@
 import { escapeHtml } from "./util.js";
 import { renderBoard } from "./board.js";
+import { getRepertoire } from "./repertoire.js";
 
 export function createCardsPage(deps) {
   const { onFilter, onStudy } = deps;
@@ -29,10 +30,24 @@ function currentCard() {
   return STUDY_CARDS.find((c) => c.id === cardsPrefs.cardId) || STUDY_CARDS[0] || null;
 }
 
+function cardColor(card) {
+  const rep = getRepertoire(card.id);
+  return rep ? rep.color : card.color;
+}
+
 function cardLineSource(card, key) {
-  if (key === "setup") return { title: card.setup.title, moves: card.setup.moves };
+  const rep = getRepertoire(card.id);
+  if (key === "setup") {
+    if (!rep || !card.setup) return null;
+    return { title: card.setup.title, moves: rep.main, startFen: rep.startFen, played: true };
+  }
   const [kind, idx] = key.split(":");
-  const list = kind === "line" ? card.lines : kind === "plan" ? card.plans : card.tactics;
+  if (kind === "line") {
+    const item = rep && rep.variants[Number(idx)];
+    if (!item) return null;
+    return { title: item.title, moves: item.moves, startFen: rep.startFen, played: true };
+  }
+  const list = kind === "plan" ? card.plans : card.tactics;
   const item = list && list[Number(idx)];
   if (!item || !item.moves) return null;
   return { title: kind === "plan" ? `Plano ${item.key}: ${item.title}` : item.title, moves: item.moves };
@@ -43,6 +58,11 @@ function buildCardLine(card, key) {
   if (cardLineCache.has(cacheKey)) return cardLineCache.get(cacheKey);
   const src = cardLineSource(card, key);
   if (!src) return null;
+  if (src.played) {
+    const played = { key, title: src.title, startFen: src.startFen, moves: src.moves };
+    cardLineCache.set(cacheKey, played);
+    return played;
+  }
   const chess = new Chess();
   const startFen = chess.fen();
   const moves = [];
@@ -100,7 +120,7 @@ function paintCardBoard() {
   const { line, ply } = cardView;
   const card = currentCard();
   const move = ply > 0 ? line.moves[ply - 1] : null;
-  renderBoard(boardEl, move ? move.fen : line.startFen, move ? { from: move.from, to: move.to } : null, card && card.color);
+  renderBoard(boardEl, move ? move.fen : line.startFen, move ? { from: move.from, to: move.to } : null, card ? cardColor(card) : "white");
 
   document.getElementById("card-line-title").textContent = line.title;
   let movesHtml = "";
@@ -137,27 +157,31 @@ function renderCards() {
     root.innerHTML = '<p class="study-empty">Nenhuma ficha disponível.</p>';
     return;
   }
-  menu.innerHTML = STUDY_CARDS.map(
-    (c) => `<button type="button" data-card-select="${escapeHtml(c.id)}" class="${c.id === card.id ? "on" : ""}">
+  menu.innerHTML = STUDY_CARDS.map((c) => {
+    const color = cardColor(c);
+    return `<button type="button" data-card-select="${escapeHtml(c.id)}" class="${c.id === card.id ? "on" : ""}">
       <span>${escapeHtml(c.title)}</span>
-      <small>${c.color === "black" ? "Pretas" : "Brancas"} · ${escapeHtml(c.eco || "")}</small>
-    </button>`
-  ).join("");
+      <small>${color === "black" ? "Pretas" : "Brancas"} · ${escapeHtml(c.eco || "")}</small>
+    </button>`;
+  }).join("");
   root.innerHTML = renderCardHtml(card);
   root.querySelectorAll("[data-mini-board]").forEach((el) => {
     const line = buildCardLine(card, el.dataset.miniBoard);
     const last = line && line.moves[line.moves.length - 1];
-    if (last) renderBoard(el, last.fen, { from: last.from, to: last.to }, card.color);
+    if (last) renderBoard(el, last.fen, { from: last.from, to: last.to }, cardColor(card));
   });
   const keep = cardView && cardView.cardId === card.id ? cardView : null;
   loadCardLine(keep ? keep.line.key : "setup", keep ? keep.ply : undefined);
 }
 
 function renderCardHtml(card) {
+  const rep = getRepertoire(card.id);
+  const color = cardColor(card);
   const list = (items, cls) => `<ul${cls ? ` class="${cls}"` : ""}>${items.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>`;
   const done = new Set(cardsPrefs.done[card.id] || []);
+  const variants = rep ? rep.variants : [];
 
-  const lines = card.lines
+  const lines = variants
     .map(
       (l, i) => `<button type="button" class="card-item" data-card-line="line:${i}">
         <span class="card-item-top"><strong>${escapeHtml(l.title)}</strong>${l.tag ? `<span class="card-tag t-${escapeHtml(l.tag)}">${escapeHtml(l.tag)}</span>` : ""}</span>
@@ -205,11 +229,11 @@ function renderCardHtml(card) {
       <div>
         <h2>${escapeHtml(card.title)}</h2>
         <p>${escapeHtml(card.subtitle || "")}</p>
-        <div class="card-meta">ECO ${escapeHtml(card.eco || "—")} · ${card.color === "black" ? "Pretas" : "Brancas"}</div>
+        <div class="card-meta">ECO ${escapeHtml(card.eco || "—")} · ${color === "black" ? "Pretas" : "Brancas"}</div>
       </div>
       <div class="card-head-actions">
-        ${card.filterLine ? '<button type="button" data-card-action="filter" title="Filtra a lista de partidas por esta abertura">Minhas partidas</button>' : ""}
-        ${card.studyLine ? '<button type="button" class="primary" data-card-action="study" title="Abre o Estudo de erros com esta formação">Analisar meus erros</button>' : ""}
+        ${rep ? '<button type="button" data-card-action="filter" title="Filtra a lista de partidas pela linha principal deste repertório">Minhas partidas</button>' : ""}
+        ${rep ? '<button type="button" class="primary" data-card-action="study" title="Abre o Estudo de erros na linha principal, sem digitar a formação">Analisar meus erros</button>' : ""}
       </div>
     </div>
     <div class="card-layout">
@@ -245,7 +269,7 @@ function renderCardHtml(card) {
           <div style="margin-top:0.55rem">${list(card.structure || [])}</div>
         </section>
         <section class="card-section">
-          <h3>Como reagir às ${card.color === "black" ? "brancas" : "pretas"}</h3>
+          <h3>Como reagir às ${color === "black" ? "brancas" : "pretas"}</h3>
           <div class="card-items">${lines}</div>
         </section>
         <section class="card-section">

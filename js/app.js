@@ -30,6 +30,7 @@ import { createCompare } from "./compare.js";
 import { createStudyPage } from "./study.js";
 import { createHomePage } from "./home.js";
 import { createNav } from "./nav.js";
+import { getRepertoire } from "./repertoire.js";
 
 
 const els = {
@@ -276,7 +277,10 @@ function normalizeSan(raw) {
     s = promoMatch[1];
     promo = `=${promoMatch[2].toUpperCase()}`;
   }
-  if (/^[nbrqk]/i.test(s)) s = s[0].toUpperCase() + s.slice(1).toLowerCase();
+  // Peão na coluna b (b6, bxc6) começa com a mesma letra do bispo. Só vira peça se não for lance de peão.
+  const pawnMove = /^[a-h](?:[1-8]|x[a-h][1-8])$/i.test(s) && /^[a-h]/.test(s);
+  if (pawnMove) s = s.toLowerCase();
+  else if (/^[nbrqk]/i.test(s)) s = s[0].toUpperCase() + s.slice(1).toLowerCase();
   else s = s.toLowerCase();
   return s + promo;
 }
@@ -1365,15 +1369,19 @@ const statsPage = createStatsPage({
 
 const cardsPage = createCardsPage({
   onFilter(card) {
-    els.filterMoves.value = card.filterLine;
-    els.filterColor.value = card.color === "black" ? "black" : "white";
+    const rep = getRepertoire(card.id);
+    if (!rep) return;
+    els.filterMoves.value = rep.line;
+    els.filterColor.value = rep.color;
     readFiltersFromUi();
     navigate("games");
     showToast(`Partidas filtradas: ${card.title}.`);
   },
   onStudy(card) {
+    const rep = getRepertoire(card.id);
+    if (!rep) return;
     navigate("study");
-    studyPage.presetForm(card.studyLine, card.color === "black" ? "black" : "white");
+    studyPage.presetForm(rep.line, rep.color);
   },
 });
 

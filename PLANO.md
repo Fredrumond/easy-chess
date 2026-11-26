@@ -18,10 +18,10 @@ Não crescer enquanto as fases abaixo não estiverem fechadas:
 
 Transformar as fichas num objeto único: cor, linha principal, variantes aceitas e o lance que é seu em cada posição. A ficha continua sendo a tela de leitura. O filtro "Minhas partidas" e o botão "Analisar meus erros" passam a usar esse objeto, não um texto solto em `studyLine` e `filterLine`.
 
-- [ ] Modelo do repertório com cor, linha principal, variantes e o lance seu em cada posição
-- [ ] Londres e Philidor lidos desse modelo
-- [ ] "Minhas partidas" abre a lista filtrada por essa linha
-- [ ] "Analisar meus erros" abre o estudo nessa mesma linha, sem digitar a formação
+- [x] Modelo do repertório com cor, linha principal, variantes e o lance seu em cada posição
+- [x] Londres e Philidor lidos desse modelo
+- [x] "Minhas partidas" abre a lista filtrada por essa linha
+- [x] "Analisar meus erros" abre o estudo nessa mesma linha, sem digitar a formação
 
 Pronto quando abrir Londres ou Philidor e, dali, a lista de partidas e o estudo abrirem na mesma linha, sem digitar nada.
 
