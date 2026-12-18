@@ -1,4 +1,4 @@
-import { PIECES } from "./pieces.js";
+import { PIECES } from "./pieces.js?v=20261128";
 export { PIECES };
 
 export function squareColor(file, rank) {

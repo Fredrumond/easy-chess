@@ -1,4 +1,4 @@
-import { getChess } from "./chess.js";
+import { getChess } from "./chess.js?v=20261128";
 
 export const PATTERNS = [
   { id: "padrao", label: "Padrão" },

@@ -2,6 +2,7 @@
  * Repertório: a fonte que a ficha, a lista de partidas e o estudo leem.
  * Cada entrada tem cor, linha principal, variantes aceitas e o lance seu
  * em cada posição alcançada por essa linha ou por uma variante.
+ * O livro também guarda, na vez do adversário, os lances que mantêm a linha.
  * Lances em SAN, a partir da posição inicial. Um lance pode ser "SAN"
  * ou ["SAN", "comentário"].
  */
@@ -9,6 +10,7 @@
 const RAW = [
   {
     id: "london",
+    name: "Sistema Londres",
     color: "white",
     main: [
       ["d4", "Ocupa o centro e controla e5 e c5."],
@@ -125,6 +127,7 @@ const RAW = [
   },
   {
     id: "philidor",
+    name: "Defesa Philidor",
     color: "black",
     main: [
       "e4",
@@ -216,6 +219,108 @@ const RAW = [
       },
     ],
   },
+  {
+    id: "qgd",
+    name: "Gambito da Dama",
+    color: "white",
+    main: [
+      ["d4", "Ocupa o centro e controla e5 e c5."],
+      "d5",
+      ["c4", "O gambito: o peão c ataca d5. Se as pretas aceitarem, o peão c4 é recuperado com facilidade."],
+      "e6",
+      ["Nc3", "Mais pressão em d5. O cavalo vai a c3 porque o peão c já saiu."],
+      "Nf6",
+      ["cxd5", "Variante das Trocas: você define a estrutura agora, antes de …c6 e …dxc4 entrarem no jogo."],
+      "exd5",
+      ["Bg5", "Crava o cavalo f6, o defensor de d5. Cuidado: …Nbd7 aqui arma a armadilha do elefante (veja Táticas)."],
+      "c6",
+      ["Qc2", "Impede …Bf5, que trocaria o bom bispo das pretas, e prepara Bd3 na diagonal b1–h7."],
+      "Be7",
+      ["e3", "Abre caminho para o bispo f1 e reforça d4."],
+      "Nbd7",
+      ["Bd3", "O bispo mira h7 junto com a dama em c2."],
+      "O-O",
+      ["Nf3", "Desenvolvimento simples. Nge2 com f3 e e4 é a outra opção (veja Planos)."],
+      "Re8",
+      ["O-O", "Rei seguro. A partir daqui o plano é o ataque da minoria."],
+      "Nf8",
+      ["Rab1", "A torre apoia b4–b5, o ataque da minoria contra o peão c6."],
+    ],
+    variants: [
+      {
+        id: "qga",
+        title: "Gambito da Dama Aceito (2…dxc4)",
+        tag: "comum",
+        idea: "Não tente segurar o peão. e3 e Bxc4 recuperam o peão com desenvolvimento. As pretas costumam jogar …c5 e …a6: rocar e manter o centro flexível, com e4 ou d5 quando der.",
+        moves: [
+          "d4", "d5", "c4",
+          ["dxc4", "As pretas aceitam o peão, mas não conseguem segurá-lo."],
+          ["e3", "Abre a diagonal do bispo f1, que vai recuperar c4."],
+          "Nf6",
+          ["Bxc4", "Peão recuperado, com o bispo desenvolvido."],
+          "e6",
+          "Nf3",
+          ["c5", "Ataca d4 e libera o jogo das pretas."],
+          ["O-O", "Rei seguro antes de decidir o centro."],
+          "a6",
+          ["Bb3", "Recua antes de …b5, que viria com tempo."],
+        ],
+      },
+      {
+        id: "slav",
+        title: "Defesa Eslava (2…c6)",
+        tag: "comum",
+        idea: "As pretas defendem d5 sem fechar o bispo c8. Depois de …dxc4, a4 impede …b5 e o peão volta. O plano é e3, Bxc4, O-O, Qe2 e a ruptura e4.",
+        moves: [
+          "d4", "d5", "c4",
+          ["c6", "Defende d5 e mantém a diagonal do bispo c8 aberta."],
+          "Nf3", "Nf6", "Nc3",
+          ["dxc4", "Agora sim as pretas tomam, ameaçando …b5."],
+          ["a4", "Impede …b5. O peão c4 volta depois de e3 e Bxc4."],
+          "Bf5",
+          "e3", "e6",
+          ["Bxc4", "Peão recuperado."],
+          "Bb4",
+          ["O-O", "Rocar e preparar Qe2 e e4."],
+        ],
+      },
+      {
+        id: "tarrasch",
+        title: "Defesa Tarrasch (3…c5)",
+        tag: "plano",
+        idea: "As pretas aceitam um peão isolado em d5 em troca de peças ativas. O bispo vai a g2, mirando d5. Troque peças e pressione o isolado: no final, ele é uma fraqueza.",
+        moves: [
+          "d4", "d5", "c4", "e6", "Nc3",
+          ["c5", "Contragolpe no centro: as pretas aceitam o peão isolado."],
+          "cxd5", "exd5", "Nf3", "Nc6",
+          ["g3", "O bispo vai a g2 para pressionar d5."],
+          "Nf6",
+          "Bg2", "Be7",
+          "O-O", "O-O",
+          ["Bg5", "Pressiona o cavalo f6, um dos defensores de d5."],
+        ],
+      },
+      {
+        id: "albin",
+        title: "Contragambito Albin (2…e5)",
+        tag: "atenção",
+        idea: "As pretas entregam um peão para ter o peão d4 cravado no seu campo. Não jogue e3 (armadilha de Lasker, veja Táticas). Nf3, g3, Bg2 e Nbd2–b3 seguram o peão e5 e atacam d4.",
+        moves: [
+          "d4", "d5", "c4",
+          ["e5", "Gambito das pretas."],
+          ["dxe5", "Aceite o peão."],
+          ["d4", "O peão d4 incomoda: tira as casas c3 e e3."],
+          ["Nf3", "Defende e5. Não jogue e3, que cai na armadilha de Lasker."],
+          "Nc6",
+          ["g3", "O bispo vai a g2, e o rei roca pequeno."],
+          "Be6",
+          ["Nbd2", "O cavalo vai a b3 atacar d4."],
+          "Qd7",
+          ["Bg2", "Desenvolvimento completo. Depois vêm O-O, a3 e b4 ou Nb3."],
+        ],
+      },
+    ],
+  },
 ];
 
 function sanOf(entry) {
@@ -272,25 +377,38 @@ function build(raw) {
   }));
 
   const own = new Map();
+  const book = new Map();
 
   function walk(played, onMain) {
     const board = new Chess();
     const path = [];
     for (const step of played) {
       const fen = board.fen();
-      if (isMyTurn(raw.color, fen)) {
-        const key = positionKey(fen);
-        let slot = own.get(key);
-        if (!slot) {
-          slot = { fen, key, path: path.slice(), move: step.san, accepted: [step.san], onMain };
-          own.set(key, slot);
+      const key = positionKey(fen);
+      const mine = isMyTurn(raw.color, fen);
+      let slot = book.get(key);
+      if (!slot) {
+        slot = { fen, key, mine, accepted: [step.san], move: step.san };
+        book.set(key, slot);
+      } else if (!slot.accepted.includes(step.san)) {
+        slot.accepted.push(step.san);
+      }
+      if (onMain) {
+        slot.move = step.san;
+        slot.accepted = [step.san, ...slot.accepted.filter((san) => san !== step.san)];
+      }
+      if (mine) {
+        let mineSlot = own.get(key);
+        if (!mineSlot) {
+          mineSlot = { fen, key, path: path.slice(), move: step.san, accepted: [step.san], onMain };
+          own.set(key, mineSlot);
         } else {
-          if (!slot.accepted.includes(step.san)) slot.accepted.push(step.san);
+          if (!mineSlot.accepted.includes(step.san)) mineSlot.accepted.push(step.san);
           if (onMain) {
-            slot.move = step.san;
-            slot.onMain = true;
-            slot.path = path.slice();
-            slot.accepted = [step.san, ...slot.accepted.filter((san) => san !== step.san)];
+            mineSlot.move = step.san;
+            mineSlot.onMain = true;
+            mineSlot.path = path.slice();
+            mineSlot.accepted = [step.san, ...mineSlot.accepted.filter((san) => san !== step.san)];
           }
         }
       }
@@ -304,11 +422,13 @@ function build(raw) {
 
   return {
     id: raw.id,
+    name: raw.name || raw.id,
     color: raw.color,
     startFen,
     main,
     variants,
     positions: [...own.values()],
+    book,
     line: formatLine(main),
   };
 }
@@ -330,4 +450,81 @@ export function ownMove(id, fen) {
   if (!rep) return null;
   const slot = rep.positions.find((item) => item.key === positionKey(fen));
   return slot ? slot.move : null;
+}
+
+/** Todas as linhas do repertório jogadas com essa cor, na ordem do modelo. */
+export function repertoiresForColor(color) {
+  return REPERTOIRE.filter((item) => item.color === color);
+}
+
+/**
+ * Posições do livro dessa cor. Cada item é { rep, slot }.
+ * Vazio se nenhuma linha dessa cor contém o FEN.
+ */
+export function booksForColor(color, fen) {
+  const key = positionKey(fen);
+  const hits = [];
+  for (const rep of REPERTOIRE) {
+    if (rep.color !== color) continue;
+    const slot = rep.book.get(key);
+    if (slot) hits.push({ rep, slot });
+  }
+  return hits;
+}
+
+/**
+ * Une as linhas dessa cor na posição.
+ * accepted: lances que mantêm alguma linha. lines: nomes que aceitam cada lance.
+ * move: lance da linha principal, só quando todas as linhas concordam.
+ * null se a posição não está no repertório dessa cor.
+ */
+export function bookForColor(color, fen) {
+  const hits = booksForColor(color, fen);
+  if (!hits.length) return null;
+  const accepted = [];
+  const lines = new Map();
+  const mainMoves = [];
+  for (const { rep, slot } of hits) {
+    if (slot.move && !mainMoves.includes(slot.move)) mainMoves.push(slot.move);
+    for (const san of slot.accepted) {
+      let names = lines.get(san);
+      if (!names) {
+        names = [];
+        lines.set(san, names);
+        accepted.push(san);
+      }
+      if (!names.includes(rep.name)) names.push(rep.name);
+    }
+  }
+  return {
+    names: hits.map((hit) => hit.rep.name),
+    fen: hits[0].slot.fen,
+    mine: hits[0].slot.mine,
+    accepted,
+    lines,
+    move: mainMoves.length === 1 ? mainMoves[0] : null,
+  };
+}
+
+/**
+ * Posição do livro, na sua vez ou na do adversário.
+ * accepted: lances que mantêm a linha. move: o da linha principal.
+ * mine: true quando o lance é seu. null se o FEN não está no livro.
+ */
+export function bookAt(id, fen) {
+  const rep = getRepertoire(id);
+  if (!rep) return null;
+  return rep.book.get(positionKey(fen)) || null;
+}
+
+/**
+ * "line" se o lance (ou o fim da partida) mantém o livro.
+ * "me" se você jogou outra coisa. "opp" se o adversário jogou outra coisa.
+ * null se a posição não está no repertório.
+ */
+export function classifyExit(id, fen, san) {
+  const slot = bookAt(id, fen);
+  if (!slot) return null;
+  if (!san || slot.accepted.includes(san)) return "line";
+  return slot.mine ? "me" : "opp";
 }

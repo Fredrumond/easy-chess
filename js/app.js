@@ -1,6 +1,6 @@
-import { uid, escapeHtml, formatDate, readFileAsText } from "./util.js";
-import { loadStore, saveStore } from "./store.js";
-import { getChess } from "./chess.js";
+import { uid, escapeHtml, formatDate, readFileAsText } from "./util.js?v=20261128";
+import { loadStore, saveStore } from "./store.js?v=20261128";
+import { getChess } from "./chess.js?v=20261128";
 import {
   PATTERNS,
   normalizeAnchor,
@@ -12,25 +12,34 @@ import {
   splitPgnGames,
   parseHeaders,
   gameToAnnotatedPgn,
-} from "./pgn.js";
+} from "./pgn.js?v=20261128";
 import {
   getGameSans as sansOfGame,
   gameSearchHay,
   buildPositions,
   enrichGameOpening,
   bindPlayer,
-} from "./game.js";
-import { renderBoard } from "./board.js";
-import { createFeedback } from "./ui.js";
-import { normUci, toWhite, whiteShare, uciToSan, terminalResult, formatEval } from "./eval.js";
-import { createStatsPage } from "./stats.js";
-import { createCardsPage } from "./cards.js";
-import { createExplorerPage } from "./explorer.js";
-import { createCompare } from "./compare.js";
-import { createStudyPage } from "./study.js";
-import { createHomePage } from "./home.js";
-import { createNav } from "./nav.js";
-import { getRepertoire } from "./repertoire.js";
+} from "./game.js?v=20261128";
+import { renderBoard } from "./board.js?v=20261128";
+import { createFeedback } from "./ui.js?v=20261128";
+import { normUci, toWhite, whiteShare, uciToSan, terminalResult, formatEval } from "./eval.js?v=20261128";
+import { createStatsPage } from "./stats.js?v=20261128";
+import { createCardsPage } from "./cards.js?v=20261128";
+import { createExplorerPage } from "./explorer.js?v=20261128";
+import { createCompare } from "./compare.js?v=20261128";
+import { createStudyPage } from "./study.js?v=20261128";
+import { createHomePage } from "./home.js?v=20261128";
+import { createTrainPage } from "./train.js?v=20261128";
+import { createNav } from "./nav.js?v=20261128";
+import { getRepertoire } from "./repertoire.js?v=20261128";
+import { scanExits, buildHoles } from "./exits.js?v=20261128";
+import {
+  listArchives,
+  listMonthGames,
+  monthEndsBefore,
+  monthLabel,
+  standardPgns,
+} from "./chesscom.js?v=20261128";
 
 
 const els = {
@@ -43,6 +52,8 @@ const els = {
   fileInput: document.getElementById("file-input"),
   backupInput: document.getElementById("backup-input"),
   myName: document.getElementById("my-name"),
+  syncBtn: document.getElementById("btn-sync-chesscom"),
+  syncStatus: document.getElementById("sync-status"),
   list: document.getElementById("game-list"),
   count: document.getElementById("game-count"),
   workspace: document.getElementById("workspace"),
@@ -58,6 +69,10 @@ const els = {
   filterOpening: document.getElementById("filter-opening"),
   filterDiverge: document.getElementById("filter-diverge"),
   filtersBadge: document.getElementById("filters-badge"),
+  filtersReveal: document.getElementById("btn-filters-reveal"),
+  filtersRevealLabel: document.getElementById("filters-reveal-label"),
+  filtersRevealBadge: document.getElementById("filters-reveal-badge"),
+  gamesLayout: document.getElementById("games-layout"),
 };
 
 const { showToast, showBanner } = createFeedback(els);
@@ -110,6 +125,8 @@ let importAnchor = normalizeAnchor(store.importAnchor);
 let selectedId = games[0]?.id ?? null;
 let compareIds = new Set();
 let mode = "view"; // view | compare
+let compareFiltersOpen = false;
+let compareListOpen = false;
 let plyIndex = 0;
 let positions = [];
 let lastMove = null;
@@ -183,7 +200,7 @@ function enrichAllOpenings() {
   refreshOpeningFilterOptions();
 }
 
-function importPgnText(text, sourceName) {
+function importPgnText(text, sourceName, stopOnError = true) {
   const chunks = splitPgnGames(text);
   let added = 0;
   let failed = 0;
@@ -250,7 +267,7 @@ function importPgnText(text, sourceName) {
     } catch (err) {
       console.error(err);
       failed++;
-      throw err;
+      if (stopOnError) throw err;
     }
   }
   return { added, failed, skipped };
@@ -698,7 +715,131 @@ function exportAnnotatedPgn() {
 }
 
 
+let syncing = false;
+let syncAbort = null;
+
+function setSyncStatus(text) {
+  if (!els.syncStatus) return;
+  els.syncStatus.hidden = !text;
+  els.syncStatus.textContent = text || "";
+}
+
+function persistSaved() {
+  try {
+    persist();
+  } catch (err) {
+    if (err && (err.name === "QuotaExceededError" || err.code === 22)) {
+      throw new Error("O navegador ficou sem espaço. As partidas já gravadas continuam salvas.");
+    }
+    throw err;
+  }
+}
+
+function finishSyncImport() {
+  invalidateSansCache();
+  trainPage.invalidate();
+  refreshOpeningFilterOptions();
+  if (games[0]) selectedId = games[0].id;
+  mode = "view";
+  renderAll();
+}
+
+function syncResultText({ added, skipped, failed, variants, aborted }) {
+  if (aborted && !added) return "Sincronização interrompida.";
+  let head;
+  if (aborted) {
+    head =
+      added === 1
+        ? "Sincronização interrompida. 1 partida nova salva."
+        : `Sincronização interrompida. ${added} partidas novas salvas.`;
+  } else if (added === 1) head = "1 partida nova do Chess.com.";
+  else if (added) head = `${added} partidas novas do Chess.com.`;
+  else if (failed && !skipped) head = "Não foi possível ler as partidas.";
+  else head = "Nenhuma partida nova.";
+
+  const extra = [];
+  if (skipped) extra.push(`${skipped} já ${skipped === 1 ? "estava" : "estavam"} na base`);
+  if (variants) extra.push(`${variants} de outras variantes ficaram de fora`);
+  if (failed) extra.push(`${failed} não ${failed === 1 ? "pôde ser lida" : "puderam ser lidas"}`);
+  return extra.length ? `${head} ${extra.join(". ")}.` : head;
+}
+
+async function syncChessCom() {
+  if (syncing) return;
+  const username = els.myName.value.trim();
+  if (!username) {
+    showToast("Informe o seu nick do Chess.com.", true);
+    els.myName.focus();
+    return;
+  }
+  myName = username;
+  persist();
+
+  syncing = true;
+  syncAbort = new AbortController();
+  const signal = syncAbort.signal;
+  if (els.syncBtn) els.syncBtn.textContent = "Parar";
+  let added = 0;
+  let skipped = 0;
+  let failed = 0;
+  let variants = 0;
+  let aborted = false;
+
+  try {
+    setSyncStatus("Buscando o histórico…");
+    const archives = await listArchives(username, signal);
+    if (!archives.length) {
+      showToast("Esse usuário não tem partidas públicas no Chess.com.");
+      return;
+    }
+    const floor = importAnchor && importAnchor.t != null ? importAnchor.t : null;
+    const months = archives.filter(
+      (archive) => floor == null || !monthEndsBefore(archive.year, archive.month, floor)
+    );
+    if (!months.length) {
+      showToast("Nenhuma partida nova no Chess.com.");
+      return;
+    }
+
+    for (let i = 0; i < months.length; i++) {
+      if (signal.aborted) throw Object.assign(new Error("Aborted"), { name: "AbortError" });
+      const archive = months[i];
+      setSyncStatus(`${monthLabel(archive.year, archive.month)} · ${i + 1} de ${months.length}`);
+      const monthGames = await listMonthGames(archive.url, signal);
+      const batch = standardPgns(monthGames);
+      variants += batch.variants;
+      if (!batch.pgns.length) continue;
+      const result = importPgnText(batch.pgns.join("\n\n"), "chess.com", false);
+      added += result.added;
+      skipped += result.skipped;
+      failed += result.failed;
+      if (result.added) persistSaved();
+    }
+
+    if (added) finishSyncImport();
+    showToast(syncResultText({ added, skipped, failed, variants, aborted }));
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      aborted = true;
+      if (added) finishSyncImport();
+      showToast(syncResultText({ added, skipped, failed, variants, aborted }));
+      return;
+    }
+    if (added) finishSyncImport();
+    showToast(err.message || "Não foi possível sincronizar.", true);
+  } finally {
+    syncing = false;
+    syncAbort = null;
+    if (els.syncBtn) els.syncBtn.textContent = "Sincronizar";
+    setSyncStatus("");
+  }
+}
+
 async function importFiles(fileList) {
+  if (syncing) {
+    showToast("Espere a sincronização terminar.", true);
+    return;
+  }
   const files = Array.from(fileList || []);
   if (!files.length) {
     showToast("Nenhum arquivo selecionado.", true);
@@ -739,6 +880,7 @@ async function importFiles(fileList) {
     return;
   }
   invalidateSansCache();
+  trainPage.invalidate();
   persist();
   refreshOpeningFilterOptions();
   selectedId = games[0].id;
@@ -781,7 +923,27 @@ function paintFiltersBadge() {
     filters.opening !== "all",
     filters.diverge !== "all",
   ].filter(Boolean).length;
-  els.filtersBadge.textContent = extra ? String(extra) : "";
+  const text = extra ? String(extra) : "";
+  els.filtersBadge.textContent = text;
+  if (els.filtersRevealBadge) els.filtersRevealBadge.textContent = text;
+}
+
+/** Na comparação a coluna de filtros some. A lista volta sob demanda, sem o formulário. */
+function syncGamesLayout() {
+  if (mode !== "compare") {
+    compareFiltersOpen = false;
+    compareListOpen = false;
+  }
+  const comparing = mode === "compare";
+  els.gamesLayout.classList.toggle("comparing", comparing);
+  els.gamesLayout.classList.toggle("compare-list-open", comparing && compareListOpen);
+  els.gamesLayout.classList.toggle("compare-filters-open", comparing && compareFiltersOpen);
+  if (!els.filtersReveal) return;
+  const open = comparing && compareFiltersOpen;
+  els.filtersRevealLabel.textContent = open ? "Ocultar filtros" : "Filtros";
+  els.filtersReveal.classList.toggle("active-mode", open);
+  els.filtersReveal.title = open ? "Esconder os filtros" : "Mostrar os filtros";
+  els.filtersReveal.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
 function renderList() {
@@ -1348,15 +1510,54 @@ function renderViewer() {
 
 const nav = createNav();
 
+const trainPage = createTrainPage({
+  getGames: () => games,
+  getMyName: () => myName,
+  myColor,
+  getGameSans,
+  onOpenExit(spec) {
+    explorerPage.openAt(spec);
+    navigate("explorer");
+  },
+  onOpenGame(id, ply) {
+    navigate("games");
+    selectGame(id);
+    goToPly(ply);
+  },
+  onHome() {
+    navigate("home");
+  },
+});
+
 const homePage = createHomePage({
   getGames: () => games,
   getMyName: () => myName,
   myColor,
   outcomeForMe,
   navigate,
+  getHoles() {
+    const exits = scanExits(games, myName, myColor, getGameSans);
+    return buildHoles(exits, trainPage.trainedSet(), cardsPage.unwalked());
+  },
+  onOpenExit(spec) {
+    explorerPage.openAt(spec);
+    navigate("explorer");
+  },
+  onTrain(key) {
+    trainPage.start(key);
+    navigate("train");
+  },
+  onOpenCard(id) {
+    cardsPage.openCard(id);
+    navigate("cards");
+  },
   onOpenGame(id) {
     navigate("games");
     selectGame(id);
+  },
+  onSync() {
+    navigate("data");
+    syncChessCom();
   },
 });
 
@@ -1395,6 +1596,11 @@ const explorerPage = createExplorerPage({
     selectGame(id);
     goToPly(ply);
   },
+  onStudyExit(spec) {
+    navigate("study");
+    studyPage.openExit(spec);
+  },
+  showToast,
 });
 
 const comparePage = createCompare({
@@ -1420,6 +1626,15 @@ const comparePage = createCompare({
   cancelStudy,
   findGame,
   workspace: els.workspace,
+  getListOpen: () => compareListOpen,
+  toggleList() {
+    compareListOpen = !compareListOpen;
+    syncGamesLayout();
+  },
+  leaveCompare() {
+    mode = "view";
+    renderAll();
+  },
   exitCompare() {
     mode = "view";
     renderAll();
@@ -1449,14 +1664,16 @@ const studyPage = createStudyPage({
 
 const PAGES = {
   home: { path: "inicio", title: "Início" },
+  about: { path: "como-funciona", title: "Como funciona" },
   games: { path: "partidas", title: "Partidas" },
   stats: { path: "estatisticas", title: "Estatísticas" },
   explorer: { path: "explorador", title: "Explorador" },
   study: { path: "estudo", title: "Estudo" },
+  train: { path: "treino", title: "Treino" },
   cards: { path: "fichas", title: "Fichas" },
   data: { path: "dados", title: "Dados" },
 };
-const screens = { stats: statsPage, study: studyPage, cards: cardsPage, explorer: explorerPage };
+const screens = { stats: statsPage, study: studyPage, cards: cardsPage, explorer: explorerPage, train: trainPage };
 let page = null;
 
 function pageFromHash() {
@@ -1487,6 +1704,7 @@ function navigate(next) {
 window.addEventListener("hashchange", () => showPage(pageFromHash()));
 
 function renderAll() {
+  syncGamesLayout();
   renderList();
   if (mode === "compare") comparePage.render();
   else renderViewer();
@@ -1514,6 +1732,16 @@ function bindDropZone(zone) {
 // events
 els.fileInput.addEventListener("change", (e) => importFiles(e.target.files));
 
+if (els.syncBtn) {
+  els.syncBtn.addEventListener("click", () => {
+    if (syncing) {
+      syncAbort?.abort();
+      return;
+    }
+    syncChessCom();
+  });
+}
+
 els.backupInput.addEventListener("change", async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
@@ -1533,6 +1761,7 @@ els.backupInput.addEventListener("change", async (e) => {
     compareIds = new Set();
     mode = "view";
     invalidateSansCache();
+    trainPage.invalidate();
     enrichAllOpenings();
     persist();
     renderAll();
@@ -1594,6 +1823,12 @@ if (els.filterDateTo) els.filterDateTo.addEventListener("change", readFiltersFro
 els.filterOpening.addEventListener("change", readFiltersFromUi);
 els.filterDiverge.addEventListener("change", readFiltersFromUi);
 
+els.filtersReveal.addEventListener("click", () => {
+  if (mode !== "compare") return;
+  compareFiltersOpen = !compareFiltersOpen;
+  syncGamesLayout();
+});
+
 els.compareBtn.addEventListener("click", () => {
   if (mode === "compare") {
     mode = "view";
@@ -1621,6 +1856,10 @@ els.selectNoneBtn.addEventListener("click", () => {
 });
 
 els.clearBtn.addEventListener("click", () => {
+  if (syncing) {
+    showToast("Espere a sincronização terminar.", true);
+    return;
+  }
   if (!games.length) return;
   if (!confirm("Apagar todas as partidas salvas neste navegador?")) return;
   cancelStudy();
@@ -1631,6 +1870,7 @@ els.clearBtn.addEventListener("click", () => {
   comparePage.resetPly();
   mode = "view";
   explorerPage.resetLine();
+  trainPage.invalidate();
   persist();
   invalidateSansCache();
   renderAll();
@@ -1642,6 +1882,7 @@ els.myName.addEventListener("change", () => {
   persist();
   refreshOpeningFilterOptions();
   explorerPage.invalidate();
+  trainPage.invalidate();
   renderAll();
 });
 
@@ -1656,6 +1897,7 @@ els.list.addEventListener("click", (e) => {
     if (mode === "compare") {
       if (compareIds.size < 2) {
         mode = "view";
+        syncGamesLayout();
         renderViewer();
       } else comparePage.render();
     }
@@ -1728,6 +1970,10 @@ document.addEventListener("keydown", (e) => {
   }
   if (page === "study") {
     studyPage.handleKey(e);
+    return;
+  }
+  if (page === "train") {
+    trainPage.handleKey(e);
     return;
   }
   if (page === "explorer") {

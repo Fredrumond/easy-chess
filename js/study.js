@@ -1,7 +1,7 @@
-import { escapeHtml } from "./util.js";
-import { getChess } from "./chess.js";
-import { renderBoard } from "./board.js";
-import { normUci, toWhite, whiteShare, uciToSan, terminalResult, formatEval } from "./eval.js";
+import { escapeHtml } from "./util.js?v=20261128";
+import { getChess } from "./chess.js?v=20261128";
+import { renderBoard } from "./board.js?v=20261128";
+import { normUci, toWhite, whiteShare, uciToSan, terminalResult, formatEval } from "./eval.js?v=20261128";
 
 export function createStudyPage(deps) {
   const {
@@ -37,6 +37,7 @@ let studyFormReady = false;
 let studyState = {
   line: "",
   color: "white",
+  reportId: null,
   status: "idle",
   progress: "",
   error: "",
@@ -44,6 +45,7 @@ let studyState = {
   rows: [],
   common: null,
   focus: null,
+  exit: null,
 };
 
 function studyReportId(line, color) {
@@ -51,14 +53,40 @@ function studyReportId(line, color) {
   return (color === "black" ? "b:" : "w:") + norm;
 }
 
+function exitReportId(color, fen, san) {
+  const side = color === "black" ? "b:" : "w:";
+  const move = String(san || "").replace(/\s+/g, "").toLowerCase();
+  return side + "exit:" + fenPositionKey(fen) + ":" + move;
+}
+
+function currentReportId() {
+  if (studyState.reportId) return studyState.reportId;
+  if (!studyState.line) return "";
+  return studyReportId(studyState.line, studyState.color);
+}
+
+function formatStudySans(sans) {
+  const parts = [];
+  (sans || []).forEach((san, index) => {
+    if (!san) return;
+    const ply = index + 1;
+    const num = Math.ceil(ply / 2);
+    if (ply % 2 === 1) parts.push(num + ". " + san);
+    else parts.push(san);
+  });
+  return parts.join(" ");
+}
+
 function studyResultStamp(state) {
   const groups = (state.common && state.common.groups) || [];
   const rows = state.rows || [];
+  const exit = state.exit;
   return JSON.stringify({
     line: state.line,
     color: state.color,
     status: state.common && state.common.status,
     scanned: state.common && state.common.scanned,
+    exit: exit ? [exit.kind, exit.san, (exit.book || []).join(",")] : null,
     rows: rows.map((row) => [row.ply, row.san, row.klass, row.loss, row.best]),
     groups: groups.map((group) => [group.gameId, group.ply, group.san, group.klass, group.clean, group.loss, group.best]),
   });
@@ -98,12 +126,13 @@ function writeStudyReports(reports) {
 }
 
 function writeActivePointer() {
-  if (!studyState.line) return false;
+  const reportId = currentReportId();
+  if (!reportId) return false;
   try {
     localStorage.setItem(
       STUDY_KEY,
       JSON.stringify({
-        reportId: studyReportId(studyState.line, studyState.color),
+        reportId,
         focus: studyState.focus || null,
       })
     );
@@ -116,8 +145,8 @@ function writeActivePointer() {
 function saveStudyReport(state) {
   const rows = state.rows || [];
   const groups = (state.common && state.common.groups) || [];
-  if (!state.line || (!rows.length && !groups.length)) return false;
-  const id = studyReportId(state.line, state.color);
+  const id = state.reportId || studyReportId(state.line, state.color);
+  if (!id || !state.line || (!rows.length && !groups.length)) return false;
   if (studySkipSaveId && studySkipSaveId === id) return false;
   const reports = loadStudyReports();
   const stamp = studyResultStamp(state);
@@ -138,6 +167,7 @@ function saveStudyReport(state) {
     rows,
     common: state.common || null,
     focus: state.focus || null,
+    exit: state.exit || null,
     savedAt: Date.now(),
   };
   const ok = writeStudyReports([report, ...reports.filter((item) => item.id !== id)].slice(0, 24));
@@ -235,9 +265,11 @@ function applyStudyReport(report, focus) {
     common.status = groups.length ? "done" : "empty";
   }
   const nextFocus = focus || report.focus || null;
+  const exit = report.exit ? JSON.parse(JSON.stringify(report.exit)) : null;
   studyState = {
     line: report.line || "",
     color: report.color === "black" ? "black" : "white",
+    reportId: exit ? report.id : null,
     status: rows.length || (common && common.groups && common.groups.length) ? "done" : "idle",
     progress: "",
     error: "",
@@ -245,13 +277,20 @@ function applyStudyReport(report, focus) {
     rows,
     common,
     focus: nextFocus && nextFocus.kind === "common" && !common ? null : nextFocus,
+    exit,
   };
   repairStudyPayload(studyState);
-  const line = document.getElementById("study-line");
-  const color = document.getElementById("study-color");
-  if (line && studyState.line) line.value = studyState.line;
-  if (color) color.value = studyState.color;
-  if (studyState.line) studyFormReady = true;
+  if (exit) {
+    studyFormReady = true;
+    const line = document.getElementById("study-line");
+    if (line) line.value = "";
+  } else {
+    const line = document.getElementById("study-line");
+    const color = document.getElementById("study-color");
+    if (line && studyState.line) line.value = studyState.line;
+    if (color) color.value = studyState.color;
+    if (studyState.line) studyFormReady = true;
+  }
 }
 
 function loadStudySession() {
@@ -317,7 +356,13 @@ function studyReportMeta(report) {
   const scanned = report.common && report.common.scanned != null ? report.common.scanned : groups.length;
   const bad = groups.filter((group) => group && group.klass && group.klass !== "ok" && !group.clean).length;
   const partial = report.common && (report.common.status === "running" || report.common.partial);
-  const bits = [side];
+  const bits = [];
+  if (report.exit) {
+    const who = report.exit.kind === "opp" ? "Saída do adversário" : "Saída sua";
+    const instead = (report.exit.book || []).filter(Boolean).join(" ou ");
+    bits.push(instead ? who + " · em vez de " + instead : who);
+  }
+  bits.push(side);
   if (scanned) bits.push(scanned + (scanned === 1 ? " partida" : " partidas"));
   if (bad) bits.push(bad + (bad === 1 ? " com imprecisão" : " com imprecisão"));
   else if (groups.length && !partial) bits.push("sem imprecisão");
@@ -336,7 +381,7 @@ function renderStudyReports() {
       '<p class="study-muted">Nenhum relatório salvo ainda. Quando a análise termina, ele fica neste navegador para abrir de novo sem o motor.</p>';
     return;
   }
-  const currentId = studyReportId(studyState.line, studyState.color);
+  const currentId = currentReportId();
   const items = reports
     .map((report, index) => {
       const same = report.id === currentId;
@@ -386,7 +431,7 @@ function deleteStudyReport(index) {
   if (!window.confirm('Apagar o relatório de "' + label + '"? Para estudar de novo, a análise precisa rodar outra vez.')) return;
   reports.splice(index, 1);
   writeStudyReports(reports);
-  if (studyReportId(studyState.line, studyState.color) === report.id) {
+  if (currentReportId() === report.id) {
     studySkipSaveId = report.id;
     try {
       localStorage.removeItem(STUDY_KEY);
@@ -679,13 +724,23 @@ function studyGamesBlock() {
   const common = studyState.common;
   if (!common) return "";
   const side = studyState.color === "black" ? "pretas" : "brancas";
+  const exit = studyState.exit;
+  const follow = exit
+    ? "A partir da saída, os seus lances seguem até a primeira imprecisão, erro ou crítico."
+    : "A partir da formação, os seus lances seguem até a primeira imprecisão, erro ou crítico.";
   let body = "";
   if (common.status === "running" && !studyGroups().length) {
-    body = '<p class="study-empty">Seguindo cada partida até a primeira imprecisão.</p>';
+    body = '<p class="study-empty">Seguindo cada partida até a primeira imprecisão sua.</p>';
   } else if (common.status === "empty") {
-    body = common.named
-      ? '<p class="study-empty">Nenhuma partida sua de ' + side + " segue essa formação.</p>"
-      : '<p class="study-empty">Nenhuma partida salva segue essa formação. Preencha o seu nome no topo para a busca ficar só nas suas.</p>';
+    body = exit
+      ? '<p class="study-empty">Nenhuma partida sua de ' +
+        side +
+        " saiu com " +
+        escapeHtml(exit.san || "esse lance") +
+        " nesta posição.</p>"
+      : common.named
+        ? '<p class="study-empty">Nenhuma partida sua de ' + side + " segue essa formação.</p>"
+        : '<p class="study-empty">Nenhuma partida salva segue essa formação. Preencha o seu nome no topo para a busca ficar só nas suas.</p>';
   } else if (!studyGroups().length) {
     body = '<p class="study-empty">Nenhuma partida entrou nessa continuação.</p>';
   } else {
@@ -705,21 +760,28 @@ function studyGamesBlock() {
       })
       .join("");
   }
-  const nameNote = common.named
-    ? ""
-    : '<p class="study-muted">Sem o seu nome no campo Eu, a busca olhou todas as partidas com essa linha.</p>';
+  const nameNote =
+    exit || common.named
+      ? ""
+      : '<p class="study-muted">Sem o seu nome no campo Eu, a busca olhou todas as partidas com essa linha.</p>';
   const found = gameFirstErrors().length;
   const scanned = common.scanned || 0;
+  const running = common.status === "running";
+  let tail = "";
+  if (!running) {
+    tail = found
+      ? found + (found === 1 ? " tem uma primeira imprecisão." : " têm uma primeira imprecisão.")
+      : "Nenhuma continuação chegou a imprecisão.";
+  } else if (found) {
+    tail = found + (found === 1 ? " já tem uma primeira imprecisão." : " já têm uma primeira imprecisão.");
+  }
   const lead = scanned
-    ? scanned +
-      (scanned === 1 ? " partida" : " partidas") +
-      ". " +
-      (found ? found + (found === 1 ? " tem uma primeira imprecisão." : " têm uma primeira imprecisão.") : "Nenhuma continuação chegou a imprecisão.")
+    ? scanned + (scanned === 1 ? " partida." : " partidas.") + (tail ? " " + tail : "")
     : "";
   return `
     <div class="study-list">
       <h3>Continuação de cada partida</h3>
-      ${lead ? `<p class="study-muted">${escapeHtml(lead)} A partir da formação, os seus lances seguem até a primeira imprecisão, erro ou crítico.</p>` : `<p class="study-muted">A partir da formação, os seus lances seguem até a primeira imprecisão, erro ou crítico.</p>`}
+      ${lead ? `<p class="study-muted">${escapeHtml(lead)} ${escapeHtml(follow)}</p>` : `<p class="study-muted">${escapeHtml(follow)}</p>`}
       ${nameNote}
       ${body}
     </div>`;
@@ -749,10 +811,136 @@ function renderStudyBoard(row) {
   renderBoard(board, row.fenBefore, highlight, studyState.color === "black" ? "black" : "white", marks);
 }
 
+function exitSummary() {
+  const bad = gameFirstErrors().map((item) => item.group);
+  const count = (klass) => bad.filter((group) => group.klass === klass).length;
+  const bits = [];
+  const imp = count("imprecisao");
+  const erro = count("erro");
+  const crit = count("critico");
+  if (imp) bits.push(imp + (imp === 1 ? " imprecisão" : " imprecisões"));
+  if (erro) bits.push(erro + (erro === 1 ? " erro" : " erros"));
+  if (crit) bits.push(crit + (crit === 1 ? " crítico" : " críticos"));
+  const scanned = (studyState.common && studyState.common.scanned) || 0;
+  const running = studyState.common && studyState.common.status === "running";
+  if (running && !studyGroups().length) return { head: "O motor está seguindo as partidas que saíram aqui." };
+  if (bits.length) return { head: "Depois da saída, nos seus lances: " + bits.join(", ") + "." };
+  if (scanned && !running) {
+    return {
+      head:
+        scanned === 1
+          ? "Nessa partida, nenhum lance seu depois da saída chegou a imprecisão, erro ou crítico."
+          : "Em " + scanned + " partidas, nenhum lance seu depois da saída chegou a imprecisão, erro ou crítico.",
+    };
+  }
+  if (scanned && running) return { head: "Depois da saída, o motor ainda está nas partidas." };
+  return { head: "Nenhuma partida nessa saída." };
+}
+
+function renderExitMain(slot) {
+  const exit = studyState.exit;
+  if (!exit) return;
+  const who = exit.kind === "opp" ? "O adversário saiu" : "Você saiu";
+  const instead = (exit.book || []).filter(Boolean).join(" ou ") || "a linha";
+  const context = who + " com " + (exit.san || "—") + ", em vez de " + instead + ".";
+  const side = studyState.color === "black" ? "pretas" : "brancas";
+  const opening = studyState.opening
+    ? (studyState.opening.eco ? studyState.opening.eco + " · " : "") + (studyState.opening.name || "")
+    : "";
+  const summary = exitSummary();
+  const errors = gameFirstErrors();
+  const groups = studyGroups();
+  const focused = focusedStudyRow();
+  const row = focused || (errors[0] && errors[0].group) || groups[0] || null;
+  const navPos = errors.findIndex(
+    (item) => studyState.focus && studyState.focus.kind === "common" && studyState.focus.index === item.index
+  );
+  const showGood = row && !row.clean && row.best && row.klass !== "ok" && row.best !== row.san;
+  const drillHere = studyRunning() ? 0 : drillItemsFrom([studyState]).length;
+  let card = "";
+  if (row && !row.clean && row.klass) {
+    const kicker =
+      "Partida #" +
+      (row.number || "—") +
+      (studyOpponent(row) ? " · vs " + studyOpponent(row) : "") +
+      " · primeira " +
+      studyKlassName(row.klass) +
+      " depois da saída · profundidade " +
+      (row.depth || STUDY_DEPTH) +
+      (row.confirmed ? ", conferido" : "");
+    const openBtn = row.gameId
+      ? `<div class="study-games"><button type="button" data-open-game="${escapeHtml(row.gameId)}" data-open-ply="${row.ply || row.openPly || 0}">Abrir partida #${escapeHtml(row.number || "—")}</button></div>`
+      : "";
+    card = `<article class="study-card k-${row.klass}">
+        <p class="study-kicker">${escapeHtml(kicker)}</p>
+        <h3>${escapeHtml(plyLabel(row.ply, row.san))}</h3>
+        <p class="study-explain">${escapeHtml(studyExplain(row))}</p>
+        ${openBtn}
+      </article>`;
+  } else if (row && row.clean) {
+    const kicker =
+      "Partida #" +
+      (row.number || "—") +
+      (studyOpponent(row) ? " · vs " + studyOpponent(row) : "") +
+      " · sem imprecisão";
+    const openBtn = row.gameId
+      ? `<div class="study-games"><button type="button" data-open-game="${escapeHtml(row.gameId)}" data-open-ply="${row.openPly || 0}">Abrir partida #${escapeHtml(row.number || "—")}</button></div>`
+      : "";
+    card = `<article class="study-card k-ok">
+        <p class="study-kicker">${escapeHtml(kicker)}</p>
+        <h3>Sem imprecisão</h3>
+        <p class="study-explain">Depois da saída, nenhum lance seu chegou a imprecisão, erro ou crítico.</p>
+        ${openBtn}
+      </article>`;
+  } else if (studyRunning()) {
+    card = `<article class="study-card"><p class="study-explain">O motor está na posição da saída e segue cada lance seu até a primeira imprecisão.</p></article>`;
+  }
+  const navHtml = errors.length
+    ? `<div class="controls">
+        <button type="button" id="study-prev" ${navPos <= 0 ? "disabled" : ""}>Anterior</button>
+        <span>${escapeHtml(navPos >= 0 ? "Partida " + (navPos + 1) + " de " + errors.length : "Primeira imprecisão")}</span>
+        <button type="button" id="study-next" ${navPos >= errors.length - 1 ? "disabled" : ""}>Próximo</button>
+      </div>`
+    : "";
+  slot.innerHTML = `
+    <div class="study-layout">
+      <div class="study-board-col">
+        <div class="board-wrap" id="study-board"></div>
+        ${
+          showGood
+            ? `<p class="study-keys"><span><i class="sq-key bad"></i>jogado ${escapeHtml(row.san || "—")}</span><span><i class="sq-key good"></i>motor ${escapeHtml(row.best || "—")}</span></p>`
+            : ""
+        }
+        ${navHtml}
+      </div>
+      <div>
+        <div class="study-summary">
+          <h3>${escapeHtml(summary.head)}</h3>
+          <p class="study-muted">${escapeHtml(context)} Você de ${side}.</p>
+          ${studyState.line ? `<p class="study-muted">${escapeHtml(studyState.line)}</p>` : ""}
+          ${opening ? `<p class="study-muted">${escapeHtml(opening)}</p>` : ""}
+          <p class="study-muted">O motor começa no lance da saída e para no primeiro erro seu, depois que a linha do repertório acabou. Imprecisão a partir de 10 pontos, erro a partir de 20, crítico a partir de 30. Profundidade ${STUDY_DEPTH}.</p>
+          ${drillHere ? `<div class="study-drill-start"><button type="button" class="primary" data-drill="current">Treinar esta saída (${drillHere})</button></div>` : ""}
+        </div>
+        ${card}
+        ${studyGamesBlock()}
+      </div>
+    </div>`;
+  if (row && row.fenBefore && !row.clean) renderStudyBoard(row);
+  else if (exit.fen) {
+    const board = document.getElementById("study-board");
+    if (board) renderBoard(board, exit.fen, null, studyState.color === "black" ? "black" : "white", null);
+  }
+}
+
 function renderStudyMain() {
   ensureStudySlots();
   const slot = document.getElementById("study-main");
   if (!slot) return;
+  if (studyState.exit) {
+    renderExitMain(slot);
+    return;
+  }
   if (!studyState.rows.length) {
     slot.innerHTML = studyRunning()
       ? '<p class="study-empty">O motor está calculando a formação. Cada posição leva alguns segundos.</p>'
@@ -1119,10 +1307,12 @@ async function runStudy() {
   const color = colorInput && colorInput.value === "black" ? "black" : "white";
   studyState.line = raw;
   studyState.color = color;
+  studyState.reportId = null;
   studyState.rows = [];
   studyState.common = null;
   studyState.focus = null;
   studyState.opening = null;
+  studyState.exit = null;
   studyState.error = "";
   studyState.status = "running";
   const played = playStudyLine(raw);
@@ -1217,15 +1407,164 @@ async function runStudy() {
 
 function stopStudy() {
   studyPageGen++;
-  studyState.status = studyState.rows.length ? "done" : "idle";
-  studyState.progress = studyState.rows.length ? "Análise interrompida. O que já foi calculado continua aqui." : "";
+  const has = !!(studyState.rows.length || studyGroups().length);
+  studyState.status = has ? "done" : "idle";
+  studyState.progress = has ? "Análise interrompida. O que já foi calculado continua aqui." : "";
   if (studyState.common && studyState.common.status === "running") {
     const groups = studyState.common.groups || [];
     if (groups.length < (studyState.common.scanned || 0)) studyState.common.partial = true;
-    studyState.common.status = groups.length ? "done" : "clean";
+    studyState.common.status = groups.length ? "done" : "empty";
   }
   renderStudy();
-  if (studyState.rows.length) saveStudySession();
+  if (has) saveStudySession();
+}
+
+async function runExitGames(gen, games) {
+  const color = studyState.color;
+  const named = !!(getMyName() || "").trim();
+  const byId = new Map();
+  getGames().forEach((game) => byId.set(game.id, game));
+  const pool = [];
+  const seen = new Set();
+  (games || []).forEach((item) => {
+    if (!item || !item.id || seen.has(item.id)) return;
+    const game = byId.get(item.id);
+    if (!game) return;
+    seen.add(item.id);
+    pool.push({ game, ply: Math.max(0, Number(item.ply) || 0) });
+  });
+  const prev = loadStudyReports().find((item) => item.id === studyState.reportId) || null;
+  const known = new Map();
+  let focusGameId = null;
+  if (prev && prev.exit && prev.common && studyCommonFresh(prev.common) && prev.exit.san === (studyState.exit && studyState.exit.san)) {
+    const prevGroups = prev.common.groups || [];
+    prevGroups.forEach((group) => {
+      if (group && group.gameId) known.set(group.gameId, group);
+    });
+    if (prev.focus && prev.focus.kind === "common" && prevGroups[prev.focus.index]) {
+      focusGameId = prevGroups[prev.focus.index].gameId;
+    }
+  }
+  studyState.common = {
+    status: pool.length ? "running" : "empty",
+    groups: [],
+    scanned: pool.length,
+    named,
+  };
+  renderStudyMain();
+  if (!pool.length) {
+    studyState.status = "done";
+    studyState.progress = "";
+    paintStudyProgress();
+    syncStudyForm();
+    renderStudy();
+    return;
+  }
+  const fresh = pool.filter((item) => !known.has(item.game.id)).length;
+  if (fresh && fresh < pool.length) {
+    studyState.progress = pool.length - fresh + " partidas já estavam analisadas. Faltam " + fresh + ".";
+    paintStudyProgress();
+  }
+  if (fresh) {
+    if (!studyState.progress) studyState.progress = "Carregando o motor…";
+    paintStudyProgress();
+    await bootEngine();
+  }
+  if (gen !== studyPageGen) return;
+  const found = [];
+  for (let i = 0; i < pool.length; i++) {
+    if (gen !== studyPageGen) return;
+    const item = pool[i];
+    let hit = known.get(item.game.id);
+    if (hit) {
+      hit = JSON.parse(JSON.stringify(hit));
+    } else {
+      hit = await firstErrorInGame(item.game, item.ply, color, gen);
+      if (!hit || hit.aborted || gen !== studyPageGen) return;
+      if (hit.skip) continue;
+    }
+    found.push(hit);
+    studyState.common.groups = found.slice();
+    if (focusGameId && hit.gameId === focusGameId) {
+      studyState.focus = { kind: "common", index: found.length - 1 };
+    } else if (hit.klass && hit.klass !== "ok" && !hit.clean && (!studyState.focus || studyState.focus.kind !== "common")) {
+      studyState.focus = { kind: "common", index: found.length - 1 };
+    }
+    if (!known.has(item.game.id)) {
+      renderStudyMain();
+      saveStudySession();
+    }
+  }
+  if (gen !== studyPageGen) return;
+  studyState.common.groups = found;
+  const errors = found.filter((item) => item.klass && item.klass !== "ok" && !item.clean);
+  studyState.common.status = "done";
+  studyState.status = "done";
+  studyState.progress = fresh ? "" : "Nenhuma partida nova nessa saída. Relatório salvo reaproveitado.";
+  if (errors.length && (!studyState.focus || studyState.focus.kind !== "common")) {
+    studyState.focus = { kind: "common", index: found.indexOf(errors[0]) };
+  } else if (!studyState.focus && found.length) {
+    studyState.focus = { kind: "common", index: 0 };
+  }
+  paintStudyProgress();
+  syncStudyForm();
+  renderStudy();
+  saveStudySession();
+}
+
+async function openExit(spec) {
+  if (!spec || !spec.exitSan) return;
+  studySkipSaveId = "";
+  drill = null;
+  const gen = ++studyPageGen;
+  cancelStudy();
+  const color = spec.color === "black" ? "black" : "white";
+  const path = Array.isArray(spec.path) ? spec.path.filter(Boolean) : [];
+  const exitSan = String(spec.exitSan);
+  const book = Array.isArray(spec.bookSans) ? spec.bookSans.filter(Boolean) : [];
+  const fen = spec.fen || "";
+  const games = Array.isArray(spec.games) ? spec.games : [];
+  studyFormReady = true;
+  const lineEl = document.getElementById("study-line");
+  const colorEl = document.getElementById("study-color");
+  if (lineEl) lineEl.value = "";
+  if (colorEl) colorEl.value = color;
+  studyState = {
+    line: formatStudySans(path.concat([exitSan])),
+    color,
+    reportId: exitReportId(color, fen, exitSan),
+    status: games.length ? "running" : "done",
+    progress: games.length ? "Carregando o motor…" : "",
+    error: "",
+    opening:
+      typeof OpeningBook !== "undefined" && OpeningBook.detect ? OpeningBook.detect(path.concat([exitSan])) : null,
+    rows: [],
+    common: {
+      status: games.length ? "running" : "empty",
+      groups: [],
+      scanned: games.length,
+      named: !!(getMyName() || "").trim(),
+    },
+    focus: null,
+    exit: {
+      fen,
+      san: exitSan,
+      book,
+      kind: spec.kind === "opp" ? "opp" : "me",
+      path,
+    },
+  };
+  renderStudy();
+  try {
+    await runExitGames(gen, games);
+  } catch (err) {
+    if (gen !== studyPageGen) return;
+    console.error(err);
+    studyState.status = "error";
+    studyState.error = (err && err.message) || "A análise parou.";
+    studyState.progress = "";
+    renderStudy();
+  }
 }
 
 let drill = null;
@@ -1531,7 +1870,7 @@ function showDrillAnswer() {
     } else {
       studyPageGen++;
       if (studyState.status === "running") {
-        studyState.status = studyState.rows.length ? "done" : "idle";
+        studyState.status = studyState.rows.length || studyGroups().length ? "done" : "idle";
         studyState.progress = "";
       }
       if (drill && drill.status === "checking") resetDrillItem();
@@ -1643,6 +1982,7 @@ document.getElementById("study-page").addEventListener("click", (event) => {
     setOpen,
     render: renderStudy,
     presetForm,
+    openExit,
     handleKey,
   };
 }

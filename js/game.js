@@ -1,4 +1,4 @@
-import { getChess } from "./chess.js";
+import { getChess } from "./chess.js?v=20261128";
 
 export function myColor(game, myName) {
   const me = (myName || "").trim().toLowerCase();

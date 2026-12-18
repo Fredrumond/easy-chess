@@ -1,6 +1,6 @@
-import { escapeHtml } from "./util.js";
-import { renderBoard } from "./board.js";
-import { getRepertoire } from "./repertoire.js";
+import { escapeHtml } from "./util.js?v=20261128";
+import { renderBoard } from "./board.js?v=20261128";
+import { getRepertoire } from "./repertoire.js?v=20261128";
 
 export function createCardsPage(deps) {
   const { onFilter, onStudy } = deps;
@@ -9,14 +9,19 @@ const STUDY_CARDS = Array.isArray(window.STUDY_CARDS) ? window.STUDY_CARDS : [];
 let cardsOpen = false;
 let cardsPrefs = loadCardsPrefs();
 let cardView = null;
+let openFromStart = false;
 const cardLineCache = new Map();
 
 function loadCardsPrefs() {
   try {
     const raw = JSON.parse(localStorage.getItem(CARDS_KEY) || "{}");
-    return { cardId: raw.cardId || "", done: raw.done && typeof raw.done === "object" ? raw.done : {} };
+    return {
+      cardId: raw.cardId || "",
+      done: raw.done && typeof raw.done === "object" ? raw.done : {},
+      walked: raw.walked && typeof raw.walked === "object" ? raw.walked : {},
+    };
   } catch (_) {
-    return { cardId: "", done: {} };
+    return { cardId: "", done: {}, walked: {} };
   }
 }
 
@@ -96,7 +101,8 @@ function loadCardLine(key, ply) {
   if (!card) return;
   const line = buildCardLine(card, key);
   if (!line) return;
-  cardView = { cardId: card.id, line, ply: ply == null ? line.moves.length : ply };
+  const at = ply == null ? line.moves.length : ply;
+  cardView = { cardId: card.id, line, ply: at, sawStart: line.key === "setup" && at === 0 };
   document.querySelectorAll("#cards-root [data-card-line]").forEach((el) => {
     el.classList.toggle("on", el.dataset.cardLine === key);
   });
@@ -108,9 +114,21 @@ function stepCard(delta) {
   setCardPly(cardView.ply + delta);
 }
 
+function noteWalk() {
+  if (!cardView || cardView.line.key !== "setup") return;
+  if (cardView.ply === 0) cardView.sawStart = true;
+  if (!cardView.sawStart || cardView.ply < cardView.line.moves.length) return;
+  const id = cardView.cardId;
+  if (!cardsPrefs.walked) cardsPrefs.walked = {};
+  if (cardsPrefs.walked[id]) return;
+  cardsPrefs.walked[id] = true;
+  saveCardsPrefs();
+}
+
 function setCardPly(ply) {
   if (!cardView) return;
   cardView.ply = Math.max(0, Math.min(cardView.line.moves.length, ply));
+  noteWalk();
   paintCardBoard();
 }
 
@@ -172,6 +190,10 @@ function renderCards() {
   });
   const keep = cardView && cardView.cardId === card.id ? cardView : null;
   loadCardLine(keep ? keep.line.key : "setup", keep ? keep.ply : undefined);
+  if (openFromStart) {
+    openFromStart = false;
+    setCardPly(0);
+  }
 }
 
 function renderCardHtml(card) {
@@ -381,9 +403,25 @@ document.getElementById("cards-page").addEventListener("change", (event) => {
   if (progress) progress.textContent = `${done.size}/${card.studyOrder.length}`;
 });
 
+  function openCard(id) {
+    if (!STUDY_CARDS.some((card) => card.id === id)) return;
+    cardsPrefs.cardId = id;
+    cardView = null;
+    openFromStart = true;
+    saveCardsPrefs();
+    if (cardsOpen) renderCards();
+  }
+
+  function unwalked() {
+    const walked = cardsPrefs.walked || {};
+    return STUDY_CARDS.filter((card) => !walked[card.id]).map((card) => ({ id: card.id, title: card.title }));
+  }
+
   return {
     isOpen: () => cardsOpen,
     setOpen: setCardsOpen,
     handleKey,
+    openCard,
+    unwalked,
   };
 }

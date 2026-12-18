@@ -1,5 +1,5 @@
-import { escapeHtml } from "./util.js";
-import { parseHeaders, playedAtFromParts, momentEnd } from "./pgn.js";
+import { escapeHtml } from "./util.js?v=20261128";
+import { parseHeaders, playedAtFromParts, momentEnd } from "./pgn.js?v=20261128";
 
 export function createStatsPage(deps) {
   const { getGames, getMyName, myColor, outcomeForMe } = deps;

@@ -1,6 +1,6 @@
 # Plano do repertório
 
-O Easy Chess ajuda a estudar e preparar um repertório. O ciclo a fechar é: o que você decidiu jogar, o que você jogou de fato, onde a partida saiu dessa linha, e treinar esse buraco até entrar.
+O Easy Chess ajuda a estudar e preparar um repertório. O ciclo está fechado: o que você decidiu jogar, o que você jogou de fato, onde a partida saiu dessa linha, e treinar esse buraco até entrar.
 
 Londres e Philidor são o único repertório até a fase 5. Cada fase entrega algo usável. A seguinte só começa quando a anterior está fechada.
 
@@ -29,9 +29,9 @@ Pronto quando abrir Londres ou Philidor e, dali, a lista de partidas e o estudo 
 
 No explorador, em cada posição do repertório, marcar três estados: ainda na linha, você saiu, o adversário saiu. A lista de partidas que chegou na posição já existe. Esta fase só acrescenta a marca e um filtro para ver as saídas.
 
-- [ ] Cada posição do repertório classificada: ainda na linha, você saiu, o adversário saiu
-- [ ] Lista das partidas de cada saída
-- [ ] Filtro para ver só as suas saídas ou só as do adversário
+- [x] Cada posição do repertório classificada: ainda na linha, você saiu, o adversário saiu
+- [x] Lista das partidas de cada saída
+- [x] Filtro para ver só as suas saídas ou só as do adversário
 
 Pronto quando, numa linha do repertório, der para listar as partidas em que você abandonou o lance previsto e as em que o adversário jogou outra coisa.
 
@@ -39,9 +39,9 @@ Pronto quando, numa linha do repertório, der para listar as partidas em que voc
 
 O relatório do motor deixa de nascer de um campo de texto. Ele abre a partir de uma saída da fase 2 e para no primeiro erro seu depois que a preparação acabou. Relatórios salvos e o drill de erros que já existem continuam.
 
-- [ ] Uma saída abre o estudo nessa posição, sem preencher a formação
-- [ ] O motor para no primeiro erro seu depois que a linha do repertório acabou
-- [ ] O relatório fica salvo como os de hoje
+- [x] Uma saída abre o estudo nessa posição, sem preencher a formação
+- [x] O motor para no primeiro erro seu depois que a linha do repertório acabou
+- [x] O relatório fica salvo como os de hoje
 
 Pronto quando, de uma saída, um clique gerar o relatório dessa posição, sem preencher a formação à mão.
 
@@ -49,9 +49,9 @@ Pronto quando, de uma saída, um clique gerar o relatório dessa posição, sem 
 
 Drill curto só nas posições que importam: onde você saiu do livro ou onde o adversário saiu e você precisa do lance do repertório. A tela pede o lance e confere com o que está no repertório.
 
-- [ ] A sessão nasce das saídas reais das suas partidas
-- [ ] A tela pede o lance do repertório na posição
-- [ ] O acerto é conferido contra o lance previsto
+- [x] A sessão nasce das saídas reais das suas partidas
+- [x] A tela pede o lance do repertório na posição
+- [x] O acerto é conferido contra o lance previsto
 
 Pronto quando uma sessão de treino sair das saídas reais das suas partidas, não de uma linha decorada inteira.
 
@@ -59,9 +59,9 @@ Pronto quando uma sessão de treino sair das saídas reais das suas partidas, n�
 
 A início lista os buracos, com atalho para a ficha, para a saída ou para o treino: linha com saída sua recente, posição em que o adversário saiu e você ainda não treinou, ficha ainda não percorrida. Rating e atalhos atuais ficam como estão.
 
-- [ ] Linha com saída sua recente, com atalho
-- [ ] Posição em que o adversário saiu e você ainda não treinou, com atalho
-- [ ] Ficha ainda não percorrida, com atalho
+- [x] Linha com saída sua recente, com atalho
+- [x] Posição em que o adversário saiu e você ainda não treinou, com atalho
+- [x] Ficha ainda não percorrida, com atalho
 
 Pronto quando, ao abrir o app, a primeira ação possível for estudar um buraco concreto.
 

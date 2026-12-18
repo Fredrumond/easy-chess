@@ -1,7 +1,7 @@
-import { escapeHtml, formatDate } from "./util.js";
-import { getChess } from "./chess.js";
-import { buildPositions } from "./game.js";
-import { renderBoard } from "./board.js";
+import { escapeHtml, formatDate } from "./util.js?v=20261128";
+import { getChess } from "./chess.js?v=20261128";
+import { buildPositions } from "./game.js?v=20261128";
+import { renderBoard } from "./board.js?v=20261128";
 
 export function createCompare(deps) {
   const {
@@ -22,6 +22,9 @@ export function createCompare(deps) {
     findGame,
     workspace,
     exitCompare,
+    getListOpen,
+    toggleList,
+    leaveCompare,
   } = deps;
   let comparePly = {};
 
@@ -221,6 +224,7 @@ function renderCompare() {
     <div class="compare-view" id="compare-view">
       ${divergeHtml}
       <div class="compare-toolbar">
+        <button type="button" id="btn-compare-list" class="${getListOpen() ? "active-mode" : ""}" aria-pressed="${getListOpen() ? "true" : "false"}" title="${getListOpen() ? "Ocultar a lista" : "Mostrar a lista de partidas"}">${getListOpen() ? "Ocultar lista" : "Lista"}</button>
         <label class="move-limit" title="Quantos lances iniciais exibir na comparação">
           Exibir
           <select id="compare-move-select">
@@ -242,6 +246,7 @@ function renderCompare() {
         </label>
         ${patternButtonsHtml()}
         <button type="button" id="btn-goto-limit">Ir ao último do limite</button>
+        <button type="button" id="btn-exit-compare" title="Voltar para a partida">Sair</button>
         <span style="font-size:0.8rem;color:var(--muted)">← → navegam todas · direito marca padrão</span>
       </div>
       <div class="compare-row">${cols}</div>
@@ -259,6 +264,17 @@ function renderCompare() {
       myOrientation(g)
     );
   });
+
+  const listBtn = document.getElementById("btn-compare-list");
+  listBtn.onclick = () => {
+    toggleList();
+    const open = getListOpen();
+    listBtn.textContent = open ? "Ocultar lista" : "Lista";
+    listBtn.classList.toggle("active-mode", open);
+    listBtn.setAttribute("aria-pressed", open ? "true" : "false");
+    listBtn.title = open ? "Ocultar a lista" : "Mostrar a lista de partidas";
+  };
+  document.getElementById("btn-exit-compare").onclick = () => leaveCompare();
 
   const selectEl = document.getElementById("compare-move-select");
   const inputEl = document.getElementById("compare-move-input");
