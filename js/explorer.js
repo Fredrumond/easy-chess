@@ -4,7 +4,7 @@ import { renderBoard } from "./board.js?v=20261128";
 import { bookForColor, listRepertoire } from "./repertoire.js?v=20261128";
 
 export function createExplorerPage(deps) {
-  const { getGames, getMyName, myColor, getGameSans, onOpenGame, onStudyExit, showToast } = deps;
+  const { getGames, getMyName, myColor, getGameSans, onOpenGame, showToast } = deps;
   let explorerOpen = false;
 let explorerColor = "white";
 let explorerChess = null;
@@ -125,8 +125,10 @@ function explorerIntroText() {
   const bits = [];
   if (white.length) bits.push(`${joinPt(white)} de brancas`);
   if (black.length) bits.push(`${joinPt(black)} de pretas`);
-  const where = bits.length ? `Nas posições do repertório (${bits.join("; ")})` : "Nas posições do repertório";
-  return `Escolha a cor com que você jogou. Só entram partidas em que o seu nome está dessa cor. ${where}, cada lance marca se a partida ainda está na linha, se você saiu ou se o adversário saiu. Filtre a lista para ver só as saídas. Em cada saída, Estudar abre o relatório do motor nessa posição.`;
+  const base = "Escolha a cor com que você jogou. Só entram partidas em que o seu nome está dessa cor.";
+  if (!bits.length) return `${base} Cada lance mostra o que você jogou nessa posição.`;
+  const where = `Nas posições do repertório (${bits.join("; ")})`;
+  return `${base} ${where}, cada lance marca se a partida ainda está na linha, se você saiu ou se o adversário saiu. Filtre a lista para ver só as saídas.`;
 }
 
 const EXIT_LABEL = { line: "na linha", me: "você saiu", opp: "adversário saiu" };
@@ -634,9 +636,7 @@ function explorerMovesHtml() {
       }
       else if (kind === "me") tipParts.push("você saiu da linha");
       else if (kind === "opp") tipParts.push("o adversário saiu da linha");
-      const moveBtn = `<button type="button" class="ex-move${cls ? " " + cls : ""}" data-ex-san="${escapeHtml(san)}"${kind ? ` data-ex-kind="${kind}"` : ""} title="${escapeHtml(tipParts.join(" · "))}"><span class="ex-san">${escapeHtml(san)}${eloHtml}${mark}</span>${explorerBar(mv, explorerColor)}<span class="ex-winpct">${win}</span><span class="ex-times">${n}<small>${reached ? explorerPct(n, reached) : "—"}</small></span></button>`;
-      if (kind !== "me" && kind !== "opp") return moveBtn;
-      return `<div class="ex-move-row">${moveBtn}<button type="button" class="ex-study" data-ex-study="${escapeHtml(san)}" title="Abrir o estudo nesta saída">Estudar</button></div>`;
+      return `<button type="button" class="ex-move${cls ? " " + cls : ""}" data-ex-san="${escapeHtml(san)}"${kind ? ` data-ex-kind="${kind}"` : ""} title="${escapeHtml(tipParts.join(" · "))}"><span class="ex-san">${escapeHtml(san)}${eloHtml}${mark}</span>${explorerBar(mv, explorerColor)}<span class="ex-winpct">${win}</span><span class="ex-times">${n}<small>${reached ? explorerPct(n, reached) : "—"}</small></span></button>`;
     })
     .join("");
   return `<div class="explorer-block"><h3>${title}</h3><p class="explorer-note">${escapeHtml(note)}</p><p class="ex-sum">${escapeHtml(summary)}</p>${explorerBar(stat, explorerColor, true)}${legend}<div class="ex-move-head"><span>Lance</span><span>Resultado</span><span title="Vitórias da cor escolhida">Vit.</span><span title="Vezes que o lance saiu, e a parcela desta posição">Vezes</span></div>${list}</div>`;
@@ -737,10 +737,7 @@ function renderExitGroups(rows, book) {
     const slice = list.slice(0, budget);
     const title = san ? escapeHtml(san) : "terminou aqui";
     const count = list.length === 1 ? "1 partida" : `${list.length} partidas`;
-    const study = san
-      ? `<button type="button" data-ex-study="${escapeHtml(san)}" title="Abrir o estudo nesta saída">Estudar</button>`
-      : "";
-    html += `<h4 class="ex-exit-head"><span class="ex-exit-title">${title}</span><span class="ex-exit-meta">${count} · em vez de ${instead}</span>${study}</h4>`;
+    html += `<h4 class="ex-exit-head"><span class="ex-exit-title">${title}</span><span class="ex-exit-meta">${count} · em vez de ${instead}</span></h4>`;
     html += slice.map((row) => explorerRefButton(row, book)).join("");
     budget -= slice.length;
     shown += slice.length;
@@ -870,31 +867,6 @@ function renderExplorer() {
     }
   }
 
-function startExitStudy(san) {
-  const book = explorerBook();
-  if (!book || !explorerChess || !san || typeof onStudyExit !== "function") return;
-  const kind = classifyBookMove(book, san);
-  if (kind !== "me" && kind !== "opp") return;
-  const node = explorerNode();
-  const games = [];
-  if (node) {
-    for (const ref of node.refs) {
-      if (ref[2] === san) games.push({ id: ref[0], ply: ref[1] });
-    }
-  }
-  const path = [];
-  for (let i = 1; i < explorerStack.length; i++) path.push(explorerStack[i].san);
-  onStudyExit({
-    color: explorerColor,
-    fen: explorerChess.fen(),
-    path,
-    exitSan: san,
-    bookSans: book.accepted.slice(),
-    kind,
-    games,
-  });
-}
-
 const intro = document.getElementById("explorer-intro");
 if (intro) intro.textContent = explorerIntroText();
 
@@ -916,11 +888,6 @@ document.getElementById("explorer-page").addEventListener("click", (event) => {
     else if (act === "next") explorerForward();
     else if (act === "book") explorerBookForward();
     else if (act === "pgn") copyExplorerPgn();
-    return;
-  }
-  const studyBtn = event.target.closest("[data-ex-study]");
-  if (studyBtn) {
-    startExitStudy(studyBtn.dataset.exStudy);
     return;
   }
   const exitBtn = event.target.closest("[data-ex-exit]");

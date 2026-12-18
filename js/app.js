@@ -24,15 +24,10 @@ import { renderBoard } from "./board.js?v=20261128";
 import { createFeedback } from "./ui.js?v=20261128";
 import { normUci, toWhite, whiteShare, uciToSan, terminalResult, formatEval } from "./eval.js?v=20261128";
 import { createStatsPage } from "./stats.js?v=20261128";
-import { createCardsPage } from "./cards.js?v=20261128";
 import { createExplorerPage } from "./explorer.js?v=20261128";
 import { createCompare } from "./compare.js?v=20261128";
-import { createStudyPage } from "./study.js?v=20261128";
 import { createHomePage } from "./home.js?v=20261128";
-import { createTrainPage } from "./train.js?v=20261128";
 import { createNav } from "./nav.js?v=20261128";
-import { getRepertoire } from "./repertoire.js?v=20261128";
-import { scanExits, buildHoles } from "./exits.js?v=20261128";
 import {
   listArchives,
   listMonthGames,
@@ -586,7 +581,7 @@ function divergenceFromMain(game, mainLine) {
 function rebuildDivergeCache() {
   divergeInfoCache = new Map();
   const peers = baseFilteredGames();
-  // Compara só dentro da mesma abertura (evita misturar London com Philidor etc.)
+  // Compara só dentro da mesma abertura.
   const byOpening = new Map();
   peers.forEach((g) => {
     const key = `${g.eco || "?"}|${g.opening || "?"}`;
@@ -737,7 +732,6 @@ function persistSaved() {
 
 function finishSyncImport() {
   invalidateSansCache();
-  trainPage.invalidate();
   refreshOpeningFilterOptions();
   if (games[0]) selectedId = games[0].id;
   mode = "view";
@@ -880,7 +874,6 @@ async function importFiles(fileList) {
     return;
   }
   invalidateSansCache();
-  trainPage.invalidate();
   persist();
   refreshOpeningFilterOptions();
   selectedId = games[0].id;
@@ -1510,47 +1503,12 @@ function renderViewer() {
 
 const nav = createNav();
 
-const trainPage = createTrainPage({
-  getGames: () => games,
-  getMyName: () => myName,
-  myColor,
-  getGameSans,
-  onOpenExit(spec) {
-    explorerPage.openAt(spec);
-    navigate("explorer");
-  },
-  onOpenGame(id, ply) {
-    navigate("games");
-    selectGame(id);
-    goToPly(ply);
-  },
-  onHome() {
-    navigate("home");
-  },
-});
-
 const homePage = createHomePage({
   getGames: () => games,
   getMyName: () => myName,
   myColor,
   outcomeForMe,
   navigate,
-  getHoles() {
-    const exits = scanExits(games, myName, myColor, getGameSans);
-    return buildHoles(exits, trainPage.trainedSet(), cardsPage.unwalked());
-  },
-  onOpenExit(spec) {
-    explorerPage.openAt(spec);
-    navigate("explorer");
-  },
-  onTrain(key) {
-    trainPage.start(key);
-    navigate("train");
-  },
-  onOpenCard(id) {
-    cardsPage.openCard(id);
-    navigate("cards");
-  },
   onOpenGame(id) {
     navigate("games");
     selectGame(id);
@@ -1568,24 +1526,6 @@ const statsPage = createStatsPage({
   outcomeForMe,
 });
 
-const cardsPage = createCardsPage({
-  onFilter(card) {
-    const rep = getRepertoire(card.id);
-    if (!rep) return;
-    els.filterMoves.value = rep.line;
-    els.filterColor.value = rep.color;
-    readFiltersFromUi();
-    navigate("games");
-    showToast(`Partidas filtradas: ${card.title}.`);
-  },
-  onStudy(card) {
-    const rep = getRepertoire(card.id);
-    if (!rep) return;
-    navigate("study");
-    studyPage.presetForm(rep.line, rep.color);
-  },
-});
-
 const explorerPage = createExplorerPage({
   getGames: () => games,
   getMyName: () => myName,
@@ -1595,10 +1535,6 @@ const explorerPage = createExplorerPage({
     navigate("games");
     selectGame(id);
     goToPly(ply);
-  },
-  onStudyExit(spec) {
-    navigate("study");
-    studyPage.openExit(spec);
   },
   showToast,
 });
@@ -1642,38 +1578,15 @@ const comparePage = createCompare({
   },
 });
 
-const studyPage = createStudyPage({
-  getGames: () => games,
-  getMyName: () => myName,
-  myColor,
-  outcomeForMe,
-  getGameSans,
-  parseMovePattern,
-  normalizeSan,
-  cancelStudy,
-  bootEngine,
-  getEngine: () => engineClient,
-  showToast,
-  onOpenGame(id, ply) {
-    navigate("games");
-    selectGame(id);
-    goToPly(ply);
-  },
-  getFilterLine: () => (els.filterMoves && els.filterMoves.value.trim()) || "",
-});
-
 const PAGES = {
   home: { path: "inicio", title: "Início" },
   about: { path: "como-funciona", title: "Como funciona" },
   games: { path: "partidas", title: "Partidas" },
   stats: { path: "estatisticas", title: "Estatísticas" },
   explorer: { path: "explorador", title: "Explorador" },
-  study: { path: "estudo", title: "Estudo" },
-  train: { path: "treino", title: "Treino" },
-  cards: { path: "fichas", title: "Fichas" },
   data: { path: "dados", title: "Dados" },
 };
-const screens = { stats: statsPage, study: studyPage, cards: cardsPage, explorer: explorerPage, train: trainPage };
+const screens = { stats: statsPage, explorer: explorerPage };
 let page = null;
 
 function pageFromHash() {
@@ -1761,7 +1674,6 @@ els.backupInput.addEventListener("change", async (e) => {
     compareIds = new Set();
     mode = "view";
     invalidateSansCache();
-    trainPage.invalidate();
     enrichAllOpenings();
     persist();
     renderAll();
@@ -1870,7 +1782,6 @@ els.clearBtn.addEventListener("click", () => {
   comparePage.resetPly();
   mode = "view";
   explorerPage.resetLine();
-  trainPage.invalidate();
   persist();
   invalidateSansCache();
   renderAll();
@@ -1882,7 +1793,6 @@ els.myName.addEventListener("change", () => {
   persist();
   refreshOpeningFilterOptions();
   explorerPage.invalidate();
-  trainPage.invalidate();
   renderAll();
 });
 
@@ -1964,18 +1874,6 @@ document.addEventListener("keydown", (e) => {
   const tag = document.activeElement?.tagName;
   if ((tag === "INPUT" && document.activeElement.type !== "checkbox") || tag === "TEXTAREA" || tag === "SELECT") return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (page === "cards") {
-    cardsPage.handleKey(e);
-    return;
-  }
-  if (page === "study") {
-    studyPage.handleKey(e);
-    return;
-  }
-  if (page === "train") {
-    trainPage.handleKey(e);
-    return;
-  }
   if (page === "explorer") {
     explorerPage.handleKey(e);
     return;

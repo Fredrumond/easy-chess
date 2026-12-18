@@ -17,7 +17,6 @@
   <script src="./vendor/chess.min.js?v=20261128"></script>
   <script src="./data/openings-data.js?v=20261128"></script>
   <script src="./js/openings.js?v=20261128"></script>
-  <script src="./data/fichas-data.js?v=20261128"></script>
   <script src="./js/engine.js?v=20261128"></script>
 </head>
 <body data-page="home">
@@ -56,20 +55,6 @@
         <a href="#/explorador" data-nav="explorer" title="Explorador">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>
           <span class="nav-text">Explorador</span>
-        </a>
-
-        <p class="nav-section nav-text">Treino</p>
-        <a href="#/estudo" data-nav="study" title="Estudo de erros">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>
-          <span class="nav-text">Estudo</span>
-        </a>
-        <a href="#/treino" data-nav="train" title="Treino do repertório">
-          <svg viewBox="0 0 24 24"><path d="M4 12h11"/><path d="m11 7 5 5-5 5"/><path d="M20 5v14"/></svg>
-          <span class="nav-text">Treino</span>
-        </a>
-        <a href="#/fichas" data-nav="cards" title="Fichas">
-          <svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M8 7h6"/></svg>
-          <span class="nav-text">Fichas</span>
         </a>
 
         <p class="nav-section nav-text">Conta</p>
@@ -120,7 +105,7 @@
 
           <div class="panel about-hero">
             <h2>Para que serve</h2>
-            <p>O Easy Chess ajuda a estudar e preparar um repertório de aberturas a partir das suas próprias partidas. Em vez de decorar linhas inteiras, você descobre onde as suas partidas saem do que você planejou jogar e treina exatamente essas posições.</p>
+            <p>O Easy Chess organiza as suas partidas. Você revisa cada lance com o motor e, no explorador, vê o que você jogou em cada posição.</p>
             <p>Tudo roda no seu navegador: as partidas, as marcações e as análises do motor ficam salvas aqui, sem conta e sem servidor.</p>
           </div>
 
@@ -128,26 +113,20 @@
           <ol class="about-steps">
             <li class="panel">
               <span class="about-step-n">1</span>
-              <h3>O que você decidiu jogar</h3>
-              <p>O repertório guarda, para cada abertura, a sua cor, a linha principal, as variantes aceitas e o seu lance em cada posição.</p>
-            </li>
-            <li class="panel">
-              <span class="about-step-n">2</span>
-              <h3>O que você jogou de fato</h3>
-                <p>Sincronize o seu usuário do Chess.com em Dados, ou importe um PGN do chess.com ou do lichess. Cada partida pode ser revista lance a lance com o motor, que marca sozinho os lances ok, os erros e os críticos.</p>
+              <h3>O que você jogou</h3>
+              <p>Sincronize o seu usuário do Chess.com em Dados, ou importe um PGN do chess.com ou do lichess.</p>
               <a href="#/partidas">Ver partidas</a>
             </li>
             <li class="panel">
-              <span class="about-step-n">3</span>
-              <h3>Onde a partida saiu da linha</h3>
-              <p>No explorador, cada posição do repertório mostra se a partida ainda está na linha, se você saiu ou se o adversário saiu. Daí sai a lista das partidas de cada saída.</p>
-              <a href="#/explorador">Abrir explorador</a>
+              <span class="about-step-n">2</span>
+              <h3>A revisão lance a lance</h3>
+              <p>Cada partida pode ser revista com o motor, que marca sozinho os lances ok, os erros e os críticos.</p>
             </li>
             <li class="panel">
-              <span class="about-step-n">4</span>
-              <h3>Treinar o buraco até entrar</h3>
-              <p>Uma saída abre o estudo nessa posição: o motor para no seu primeiro erro depois que a preparação acabou. O treino pede o lance do repertório nas posições em que você errou.</p>
-              <a href="#/treino">Treinar</a>
+              <span class="about-step-n">3</span>
+              <h3>O que saiu em cada posição</h3>
+              <p>No explorador, cada posição mostra os lances das suas partidas, com vitórias, empates e derrotas.</p>
+              <a href="#/explorador">Abrir explorador</a>
             </li>
           </ol>
 
@@ -155,38 +134,31 @@
           <div class="panel">
             <div class="panel-row">
               <div>
-                <h3>O seu repertório de brancas e de pretas</h3>
-                <p>As aberturas que você escolheu jogar, com a linha principal, as variantes que você aceita e o lance seu em cada posição.</p>
+                <h3>A revisão das suas partidas</h3>
+                <p>O motor marca os lances ok, os erros e os críticos enquanto você percorre a partida.</p>
               </div>
             </div>
             <div class="panel-row">
               <div>
-                <h3>As suas saídas do livro</h3>
-                <p>Onde você abandonou o lance previsto. É o que mais rende estudar, porque já aconteceu nas suas partidas.</p>
+                <h3>Resultados e rating</h3>
+                <p>Vitórias, empates, derrotas e o Elo das partidas que já estão salvas.</p>
               </div>
             </div>
             <div class="panel-row">
               <div>
-                <h3>As saídas do adversário</h3>
-                <p>Posições em que o adversário jogou outra coisa e você precisa saber o lance do repertório.</p>
-              </div>
-            </div>
-            <div class="panel-row">
-              <div>
-                <h3>O primeiro erro depois da preparação</h3>
-                <p>O relatório do motor mostra onde a partida começou a dar errado logo depois que a linha acabou. Os relatórios ficam salvos.</p>
+                <h3>A árvore dos lances</h3>
+                <p>No explorador, cada posição junta o que você jogou ali e o resultado dessas partidas.</p>
               </div>
             </div>
           </div>
 
           <h2 class="panel-label">As telas</h2>
           <div class="panel about-screens">
-            <a class="panel-row" href="#/inicio"><div><h3>Início</h3><p>O que estudar hoje: saídas recentes, posições ainda não treinadas, cada uma com atalho.</p></div></a>
+            <a class="panel-row" href="#/inicio"><div><h3>Início</h3><p>Partidas recentes, rating e atalhos para as outras telas.</p></div></a>
             <a class="panel-row" href="#/partidas"><div><h3>Partidas</h3><p>Lista com filtros por linha de lances, cor, resultado, data e abertura. Revisão com motor, marcações e comparação entre partidas.</p></div></a>
             <a class="panel-row" href="#/estatisticas"><div><h3>Estatísticas</h3><p>Rating, resultados e desempenho por abertura.</p></div></a>
-            <a class="panel-row" href="#/explorador"><div><h3>Explorador</h3><p>A árvore das suas partidas, com as saídas do repertório marcadas em cada posição.</p></div></a>
-            <a class="panel-row" href="#/estudo"><div><h3>Estudo</h3><p>Relatório do motor a partir de uma saída ou de uma formação digitada, e drill dos erros encontrados.</p></div></a>
-            <a class="panel-row" href="#/treino"><div><h3>Treino</h3><p>Sessão curta que nasce das saídas reais das suas partidas e confere o seu lance com o repertório.</p></div></a>            <a class="panel-row" href="#/dados"><div><h3>Dados</h3><p>Seu nick, sincronização com o Chess.com, importação e backup.</p></div></a>
+            <a class="panel-row" href="#/explorador"><div><h3>Explorador</h3><p>A árvore das suas partidas, com o que você jogou em cada posição.</p></div></a>
+            <a class="panel-row" href="#/dados"><div><h3>Dados</h3><p>Seu nick, sincronização com o Chess.com, importação e backup.</p></div></a>
           </div>
 
           <h2 class="panel-label">Para começar</h2>
@@ -194,7 +166,7 @@
             <ol>
               <li>Em <a href="#/dados">Dados</a>, informe o seu nick como aparece no PGN. É ele que define a sua cor e o resultado.</li>
               <li>Sincronize as partidas do Chess.com, ou importe um arquivo PGN.</li>
-              <li>Volte ao <a href="#/inicio">Início</a> e comece pelo primeiro buraco da lista.</li>
+              <li>Abra o <a href="#/explorador">Explorador</a> para ver os lances que mais saíram nas suas partidas.</li>
             </ol>
             <label class="btn primary" for="file-input">Importar PGN</label>
           </div>
@@ -276,51 +248,12 @@
         <div class="stats-wrap" id="stats-root"></div>
       </section>
 
-      <section id="study-page" class="page" aria-label="Estudo de erros">
-        <div class="study-wrap">
-          <div class="study-head">
-            <h2>Estudo de erros</h2>
-            <p>No explorador, Estudar numa saída abre o relatório nessa posição: o motor segue as partidas que saíram ali e para no primeiro erro seu, depois que a linha do repertório acabou. A formação abaixo continua para analisar uma linha à mão. O relatório fica salvo neste navegador e o treino dos erros continua. As marcas das partidas não mudam.</p>
-          </div>
-          <form id="study-form" class="study-form">
-            <label>
-              Formação
-              <input id="study-line" type="text" placeholder="1. d4 d5 2. Bf4" autocomplete="off" spellcheck="false" />
-            </label>
-            <label>
-              Eu jogo de
-              <select id="study-color">
-                <option value="white">Brancas</option>
-                <option value="black">Pretas</option>
-              </select>
-            </label>
-            <button type="submit" id="study-go" class="primary">Analisar</button>
-            <button type="button" id="study-stop" hidden>Parar</button>
-          </form>
-          <p class="study-progress" id="study-progress"></p>
-          <div id="study-drill" hidden></div>
-          <div id="study-body"></div>
-          <div id="study-reports" class="study-reports"></div>
-        </div>
-      </section>
-
-      <section id="train-page" class="page" aria-label="Treino do repertório">
-        <div class="study-wrap" id="train-root"></div>
-      </section>
-
-      <section id="cards-page" class="page" aria-label="Fichas de estudo">
-        <div class="cards-wrap">
-          <nav class="cards-menu" id="cards-menu" aria-label="Fichas"></nav>
-          <div id="cards-root"></div>
-        </div>
-      </section>
-
       <section id="explorer-page" class="page" aria-label="Explorador de partidas">
         <div class="explorer-wrap">
           <div class="explorer-head">
             <div>
               <h2>Explorador de partidas</h2>
-              <p id="explorer-intro">Escolha a cor com que você jogou. Só entram partidas em que o seu nome está dessa cor. Nas posições do repertório, cada lance marca se a partida ainda está na linha, se você saiu ou se o adversário saiu. Filtre a lista para ver só as saídas. Em cada saída, Estudar abre o relatório do motor nessa posição.</p>
+              <p id="explorer-intro">Escolha a cor com que você jogou. Só entram partidas em que o seu nome está dessa cor. Cada lance mostra o que você jogou nessa posição.</p>
             </div>
             <div class="explorer-tools">
               <div class="explorer-side" role="group" aria-label="Cor com que eu joguei">
