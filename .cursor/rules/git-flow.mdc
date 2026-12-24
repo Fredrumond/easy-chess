@@ -1,0 +1,13 @@
+---
+description: Fluxo de branches main/develop e PRs de feature
+alwaysApply: true
+---
+
+# Git flow
+
+- `main` é produção. O GitHub Pages publica só esta branch. Nunca commitar nem fazer push direto em `main`.
+- `develop` é a branch de integração. Toda feature sai dela.
+- Nomear branches `feature/<nome>` (ou `fix/<nome>`, `hotfix/<nome>`).
+- Abrir PR com base `develop`. Não abrir PR de feature para `main`.
+- Publicar no site: PR de `develop` para `main`.
+- Hotfix de produção: sai de `main`, PR para `main`, depois merge de volta em `develop`.
