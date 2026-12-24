@@ -8,9 +8,22 @@ const SHORTCUTS = [
   { page: "about", title: "Como funciona", text: "Para que serve o app." },
 ];
 
+function formatLastChessComSyncAt(iso) {
+  if (typeof iso !== "string") return "Ainda não sincronizou com o Chess.com";
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return "Ainda não sincronizou com o Chess.com";
+  const day = date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const time = date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", hour12: false });
+  return `${day} ${time}`.replace(/,/g, "");
+}
+
 export function createHomePage(deps) {
-  const { getGames, getMyName, myColor, outcomeForMe, onOpenGame, navigate, onSync } = deps;
+  const { getGames, getMyName, getLastChessComSyncAt, myColor, outcomeForMe, onOpenGame, navigate, onSync } = deps;
   const root = document.getElementById("home-root");
+
+  function syncStampHtml() {
+    return `<p class="sync-stamp">${escapeHtml(formatLastChessComSyncAt(getLastChessComSyncAt()))}</p>`;
+  }
 
   function playedAt(game) {
     const t = playedAtFromParts(game.date || "", game.endTime || "");
@@ -48,7 +61,7 @@ export function createHomePage(deps) {
     const name = getMyName();
     const greeting = name ? `Olá, ${escapeHtml(name)}` : "Olá";
     if (!games.length) {
-      root.innerHTML = `<h1 class="page-title">${greeting}</h1>${emptyHtml()}`;
+      root.innerHTML = `<h1 class="page-title">${greeting}</h1>${syncStampHtml()}${emptyHtml()}`;
       return;
     }
 
@@ -91,6 +104,7 @@ export function createHomePage(deps) {
 
     root.innerHTML = `
       <h1 class="page-title">${greeting}</h1>
+      ${syncStampHtml()}
 
       <div class="home-stats">
         <div class="panel home-stat">
