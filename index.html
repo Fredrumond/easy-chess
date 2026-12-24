@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Easy Chess</title>
-  <link rel="stylesheet" href="./css/app.css?v=20261224" />
+  <link rel="stylesheet" href="./css/app.css?v=20261224b" />
   <script>
     try {
       var theme = localStorage.getItem("easy-chess-theme");
@@ -309,6 +309,7 @@
               <div>
                 <h3>Sincronizar Chess.com</h3>
                 <p>Baixa as partidas públicas desse nick. Só entra xadrez padrão, e só o que é mais novo que as partidas já salvas.</p>
+                <p id="last-chesscom-sync" class="sync-stamp"></p>
                 <p id="sync-status" hidden></p>
               </div>
               <button type="button" class="primary" id="btn-sync-chesscom">Sincronizar</button>
@@ -367,6 +368,6 @@
 
   <div class="toast" id="toast" role="status"></div>
 
-  <script type="module" src="./js/app.js?v=20261224c"></script>
+  <script type="module" src="./js/app.js?v=20261224d"></script>
 </body>
 </html>

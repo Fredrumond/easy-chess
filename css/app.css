@@ -429,6 +429,12 @@ body[data-page="about"] #about-page { display: block; }
   letter-spacing: -0.02em;
   margin-bottom: 1.25rem;
 }
+.page-title + .sync-stamp {
+  margin-top: -1rem;
+  margin-bottom: 1.25rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
 .panel {
   background: var(--panel);
   border: 1px solid var(--line);
