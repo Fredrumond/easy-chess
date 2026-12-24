@@ -63,16 +63,27 @@ O mesmo módulo com duas versões é carregado duas vezes. Em `studies.js`, que 
 - O projeto é GPL-3.0. Código de terceiros precisa ter licença compatível.
 - Preserve alterações locais que não são suas. Commit, push, PR, merge e tag só quando o usuário pedir.
 
+## Metodologia
+
+Skills em `.cursor/skills/`. Detalhe na regra `.cursor/rules/metodologia.mdc`.
+
+- Nova demanda de produto (`feat` / `fix` que muda comportamento): siga `discovery` e grave em `docs/discovery/` **antes** do código.
+- Revisão: siga `code-review` (BLOQUEADOR / AVISO / SUGESTÃO + veredicto). O workflow `revisao-pr.yml` usa a mesma skill e só comenta; não aprova.
+- Corpo do PR: siga `delivery-summary` (Summary, Contexto, Test plan, Related). Título continua Conventional Commits.
+
+Não inicie `problem-qualify`, `plan`, `plan-slice` nem `adr-simplificado` a menos que o usuário peça.
+
 ## Git
 
 Trabalho sai de `develop` e volta por PR para `develop`. Nunca faça commit nem push direto em `main`: ela é produção.
 
-Todo PR precisa da aprovação de uma pessoa. O workflow `revisao-pr.yml` comenta cada PR usando este arquivo como regra, mas não aprova. Ele roda com acesso a segredo: nunca faça checkout nem execute código do PR ali.
+Todo PR precisa da aprovação de uma pessoa. O workflow `revisao-pr.yml` comenta cada PR usando este arquivo e a skill `code-review`, mas não aprova. Ele roda com acesso a segredo: nunca faça checkout nem execute código do PR ali.
 
 Antes de criar branch, commit, PR ou release, leia:
 
 - `.cursor/rules/git-flow.mdc`: branches, release e hotfix.
 - `.cursor/rules/conventional-commits.mdc`: formato das mensagens.
+- `.cursor/rules/metodologia.mdc`: Discovery, revisão e corpo do PR.
 
 ## Manutenção
 

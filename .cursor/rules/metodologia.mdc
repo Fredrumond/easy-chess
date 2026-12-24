@@ -1,0 +1,28 @@
+---
+description: Discovery obrigatório em task de produto; PR segue delivery-summary; revisão segue code-review
+alwaysApply: true
+---
+
+# Metodologia de entrega
+
+Skills em `.cursor/skills/` (pacote [skills-metodologia](https://github.com/Fredrumond/skills-metodologia)). Idioma padrão: português. Não pergunte o idioma.
+
+Não inicie `problem-qualify`, `plan`, `plan-slice` nem `adr-simplificado` a menos que o usuário peça.
+
+## Nova demanda
+
+Antes de implementar `feat` ou `fix` que mude comportamento do produto, leia e siga `.cursor/skills/discovery/SKILL.md`. Grave em `docs/discovery/`. Sem Discovery, não avance para código.
+
+Exceção: `chore`, `docs`, `ci`, `style`, `test`, `build` e hotfix pontual que não mude regra de negócio.
+
+## Revisão
+
+Ao revisar código ou PR, leia e siga `.cursor/skills/code-review/SKILL.md`. Sem Discovery, o cruzamento fica "não encontrado" / N/A. Não reescreva código na revisão.
+
+## PR
+
+Ao descrever ou abrir PR, leia e siga `.cursor/skills/delivery-summary/SKILL.md` para o **Bloco A**. Título continua Conventional Commits.
+
+- Sem card: **Card:** não informado. Sem Discovery: omita a linha.
+- Não coloque regras de negócio nem o Bloco B no GitHub.
+- Se o usuário pediu para **abrir** o PR, depois do Bloco A rode `gh pr create --base develop` com esse corpo. Essa é a única exceção à restrição da skill de não criar PR.
