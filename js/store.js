@@ -7,7 +7,7 @@ export function loadStore() {
     if (raw) {
       const data = JSON.parse(raw);
       return {
-        myName: data.myName || "fredrumond",
+        myName: typeof data.myName === "string" ? data.myName.trim() : "",
         compareMoveCount: Number(data.compareMoveCount) > 0 ? Number(data.compareMoveCount) : 10,
         compareLockstep: data.compareLockstep !== false,
         importAnchor: data.importAnchor || null,
@@ -20,7 +20,7 @@ export function loadStore() {
     const old = JSON.parse(localStorage.getItem(LEGACY_KEY) || "[]");
     if (Array.isArray(old) && old.length) {
       const migrated = {
-        myName: "fredrumond",
+        myName: "",
         compareMoveCount: 10,
         compareLockstep: true,
         games: old.map((g) => ({ ...g, patterns: g.patterns || {}, number: g.number || 0 })),
@@ -30,7 +30,7 @@ export function loadStore() {
     }
   } catch (_) {}
 
-  return { myName: "fredrumond", compareMoveCount: 10, compareLockstep: true, games: [] };
+  return { myName: "", compareMoveCount: 10, compareLockstep: true, games: [] };
 }
 
 export function saveStore(payload) {

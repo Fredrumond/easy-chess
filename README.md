@@ -37,7 +37,19 @@ git push -u origin HEAD
 gh pr create --base develop --title "feat(ui): adiciona tema escuro"
 ```
 
+`feat` e `fix` que mudam o produto começam com Discovery em `docs/discovery/` (skill `discovery`). O corpo do PR segue o template (skill `delivery-summary`).
+
 Preferir squash merge nas features. Correção urgente: `hotfix/<nome>` a partir de `main`, PR para `main` e merge de volta em `develop`.
+
+## Revisão de PR
+
+Todo PR para `develop` ou `main` precisa de uma aprovação. O workflow `Revisão de PR` comenta no formato da skill `code-review` (veredicto + BLOQUEADOR / AVISO / SUGESTÃO), com um modelo da [OpenRouter](https://openrouter.ai), as regras do `AGENTS.md` e o Discovery do PR quando existir. Ele não aprova. Rascunhos ficam de fora até serem marcados como prontos.
+
+```bash
+gh secret set OPENROUTER_API_KEY                      # obrigatório; o comando pede a chave
+gh variable set OPENROUTER_MODEL --body "<modelo>"    # opcional; troca o modelo padrão
+gh workflow run revisao-pr.yml -f pr=<número>         # revisa um PR sob demanda
+```
 
 ## Release
 

@@ -1,5 +1,5 @@
 import { uid, escapeHtml, formatDate, readFileAsText } from "./util.js?v=20261128";
-import { loadStore, saveStore } from "./store.js?v=20261128";
+import { loadStore, saveStore } from "./store.js?v=20261224";
 import { getChess } from "./chess.js?v=20261128";
 import {
   normalizeAnchor,
@@ -20,7 +20,7 @@ import {
   bindPlayer,
 } from "./game.js?v=20261128";
 import { renderBoard } from "./board.js?v=20261128";
-import { createFeedback } from "./ui.js?v=20261128";
+import { createFeedback } from "./ui.js?v=20261224b";
 import { normUci, toWhite, whiteShare, uciToSan, terminalResult, formatEval } from "./eval.js?v=20261219";
 import { gradeAt, gradeLabel, gradeMark, reportHtml, plyFromChartClick } from "./report.js?v=20261219b";
 import { createStatsPage } from "./stats.js?v=20261128";
@@ -28,7 +28,7 @@ import { createExplorerPage } from "./explorer.js?v=20261128";
 import { createStudyPage } from "./study.js?v=20261128";
 import { listStudies, replaceStudies } from "./studies.js?v=20261128";
 import { createCompare } from "./compare.js?v=20261219";
-import { createHomePage } from "./home.js?v=20261219";
+import { createHomePage } from "./home.js?v=20261224";
 import { createNav } from "./nav.js?v=20261128";
 import {
   listArchives,
@@ -72,7 +72,7 @@ const els = {
   gamesLayout: document.getElementById("games-layout"),
 };
 
-const { showToast, showBanner } = createFeedback(els);
+const { showToast, showBanner, setBanner } = createFeedback(els);
 
 
 let filters = {
@@ -91,7 +91,7 @@ let divergeInfoCache = new Map(); // gameId -> info|null for current peer group
 
 let store = loadStore();
 let games = store.games;
-let myName = store.myName || "fredrumond";
+let myName = typeof store.myName === "string" ? store.myName.trim() : "";
 const { myColor, outcomeForMe, myOrientation } = bindPlayer(() => myName);
 let compareMoveCount = store.compareMoveCount || 10; // quantos lances completos (1. e4 e5 = 1)
 let compareLockstep = store.compareLockstep !== false; // mover todas juntas
@@ -133,6 +133,64 @@ els.myName.value = myName;
 function persist() {
   store = { myName, compareMoveCount, compareLockstep, importAnchor, games };
   saveStore(store);
+}
+
+function unmatchedCount(list = games) {
+  if (!myName) return list.length;
+  return list.filter((game) => !myColor(game)).length;
+}
+
+function nickBannerHtml() {
+  if (!games.length) return "";
+  if (!myName) {
+    return `Informe o seu nick em <a href="#/dados">Dados</a>. Sem ele, vitória e a sua cor não batem com o PGN.`;
+  }
+  const miss = unmatchedCount();
+  if (!miss) return "";
+  const who = escapeHtml(myName);
+  if (miss === games.length) {
+    return `Nenhuma partida tem o nick “${who}”. Confira o nome como aparece no PGN, em <a href="#/dados">Dados</a>.`;
+  }
+  return `${miss} ${miss === 1 ? "partida não tem" : "partidas não têm"} o nick “${who}”. Ajuste em <a href="#/dados">Dados</a>.`;
+}
+
+function paintNickHint() {
+  const el = document.getElementById("nick-hint");
+  if (!el) return;
+  if (!games.length) {
+    el.textContent = myName
+      ? ""
+      : "Vazio no primeiro uso. Preencha com o nome como aparece no PGN.";
+    return;
+  }
+  if (!myName) {
+    el.textContent = "Sem nick, as partidas ficam sem vitória nem cor.";
+    return;
+  }
+  const miss = unmatchedCount();
+  if (!miss) {
+    el.textContent =
+      games.length === 1 ? "A partida tem esse nick." : `As ${games.length} partidas têm esse nick.`;
+    return;
+  }
+  el.textContent =
+    miss === games.length
+      ? "Esse nick não aparece em nenhuma partida."
+      : `${miss} ${miss === 1 ? "partida não tem" : "partidas não têm"} esse nick.`;
+}
+
+function paintNickBanner() {
+  setBanner(nickBannerHtml());
+  paintNickHint();
+}
+
+function nickMismatchNote(added) {
+  if (!added) return "";
+  if (!myName) return "Defina o seu nick em Dados para o PGN bater.";
+  const miss = unmatchedCount(games.slice(0, added));
+  if (!miss) return "";
+  if (miss === added) return `O nick “${myName}” não aparece nessas partidas.`;
+  return `${miss} das novas não têm o nick “${myName}”.`;
 }
 
 function getGameSans(game) {
@@ -812,12 +870,22 @@ async function syncChessCom() {
     }
 
     if (added) finishSyncImport();
-    showToast(syncResultText({ added, skipped, failed, variants, aborted }));
+    const nickNote = nickMismatchNote(added);
+    showToast(
+      syncResultText({ added, skipped, failed, variants, aborted }) +
+        (nickNote ? ` ${nickNote}` : ""),
+      !!nickNote
+    );
   } catch (err) {
     if (err?.name === "AbortError") {
       aborted = true;
       if (added) finishSyncImport();
-      showToast(syncResultText({ added, skipped, failed, variants, aborted }));
+      const nickNote = nickMismatchNote(added);
+      showToast(
+        syncResultText({ added, skipped, failed, variants, aborted }) +
+          (nickNote ? ` ${nickNote}` : ""),
+        !!nickNote
+      );
       return;
     }
     if (added) finishSyncImport();
@@ -883,8 +951,12 @@ async function importFiles(fileList) {
   const skippedNote = skipped
     ? ` ${skipped} já ${skipped === 1 ? "estava" : "estavam"} na base.`
     : "";
+  const nickNote = nickMismatchNote(total);
   showToast(
-    (total === 1 ? "1 partida nova salva." : `${total} partidas novas salvas.`) + skippedNote
+    (total === 1 ? "1 partida nova salva." : `${total} partidas novas salvas.`) +
+      skippedNote +
+      (nickNote ? ` ${nickNote}` : ""),
+    !!nickNote
   );
 }
 
@@ -1586,6 +1658,7 @@ function renderAll() {
   if (explorerPage.isOpen()) explorerPage.render();
   nav.setCount(games.length);
   nav.setUser(myName);
+  paintNickBanner();
 }
 
 function bindDropZone(zone) {
@@ -1623,7 +1696,7 @@ els.backupInput.addEventListener("change", async (e) => {
     const data = JSON.parse(text);
     if (!data || !Array.isArray(data.games)) throw new Error("JSON inválido");
     games = data.games;
-    myName = data.myName || myName;
+    myName = typeof data.myName === "string" ? data.myName.trim() : myName;
     compareMoveCount =
       Number(data.compareMoveCount) > 0 ? Number(data.compareMoveCount) : compareMoveCount;
     if (typeof data.compareLockstep === "boolean") compareLockstep = data.compareLockstep;
@@ -1867,7 +1940,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 if (typeof Chess === "undefined") {
-  showBanner("Erro: vendor/chess.min.js não carregou. Use: python3 -m http.server 8765");
+  showBanner("Erro: vendor/chess.min.js não carregou. Use: python3 -m http.server 8765", true);
   showToast("vendor/chess.min.js não carregou.", true);
 }
 
