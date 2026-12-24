@@ -1,5 +1,5 @@
 import { uid, escapeHtml, formatDate, readFileAsText } from "./util.js?v=20261128";
-import { loadStore, saveStore } from "./store.js?v=20261224";
+import { loadStore, saveStore, parseLastChessComSyncAt } from "./store.js?v=20261224b";
 import { getChess } from "./chess.js?v=20261128";
 import {
   normalizeAnchor,
@@ -97,6 +97,7 @@ let compareMoveCount = store.compareMoveCount || 10; // quantos lances completos
 let compareLockstep = store.compareLockstep !== false; // mover todas juntas
 // Partida mais recente já salva. Importações seguintes só entram se forem mais novas.
 let importAnchor = normalizeAnchor(store.importAnchor);
+let lastChessComSyncAt = parseLastChessComSyncAt(store.lastChessComSyncAt);
 
 // Garante números sequenciais em partidas antigas
 (function ensureNumbers() {
@@ -131,7 +132,7 @@ let lastMove = null;
 els.myName.value = myName;
 
 function persist() {
-  store = { myName, compareMoveCount, compareLockstep, importAnchor, games };
+  store = { myName, compareMoveCount, compareLockstep, importAnchor, lastChessComSyncAt, games };
   saveStore(store);
 }
 
@@ -1701,6 +1702,7 @@ els.backupInput.addEventListener("change", async (e) => {
       Number(data.compareMoveCount) > 0 ? Number(data.compareMoveCount) : compareMoveCount;
     if (typeof data.compareLockstep === "boolean") compareLockstep = data.compareLockstep;
     importAnchor = normalizeAnchor(data.importAnchor);
+    lastChessComSyncAt = parseLastChessComSyncAt(data.lastChessComSyncAt);
     if (!importAnchor && games.length) importAnchor = buildImportAnchor();
     if (Array.isArray(data.studies)) replaceStudies(data.studies);
     els.myName.value = myName;
@@ -1720,7 +1722,7 @@ els.backupInput.addEventListener("change", async (e) => {
 
 els.exportBtn.addEventListener("click", () => {
   const blob = new Blob(
-    [JSON.stringify({ myName, compareMoveCount, compareLockstep, importAnchor, games, studies: listStudies() }, null, 2)],
+    [JSON.stringify({ myName, compareMoveCount, compareLockstep, importAnchor, lastChessComSyncAt, games, studies: listStudies() }, null, 2)],
     { type: "application/json" }
   );
   const a = document.createElement("a");
