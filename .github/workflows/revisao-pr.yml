@@ -5,6 +5,7 @@ name: Revisão de PR
 # branch padrão e lê o PR só como texto, pela API.
 on:
   pull_request_target:
+    branches: [develop]
     types: [opened, reopened, ready_for_review, synchronize]
   workflow_dispatch:
     inputs:
