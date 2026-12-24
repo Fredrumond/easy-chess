@@ -1,0 +1,40 @@
+name: Revisão de PR
+
+# pull_request_target dá acesso ao segredo também em PRs de fork.
+# Por isso, nunca faça checkout nem execute código do PR aqui: o script vem da
+# branch padrão e lê o PR só como texto, pela API.
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review, synchronize]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Número do PR
+        required: true
+        type: number
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: revisao-pr-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: true
+
+jobs:
+  revisar:
+    if: github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Revisar com a OpenRouter
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL || 'deepseek/deepseek-v4.1-flash-1214' }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+        run: node .github/scripts/revisar-pr.mjs
