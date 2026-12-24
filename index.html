@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Easy Chess</title>
-  <link rel="stylesheet" href="./css/app.css?v=20261219e" />
+  <link rel="stylesheet" href="./css/app.css?v=20261224" />
   <script>
     try {
       var theme = localStorage.getItem("easy-chess-theme");
@@ -297,8 +297,9 @@
               <div>
                 <h3>Seu nick</h3>
                 <p>Nome como aparece no PGN e no Chess.com. É ele que define vitória, derrota e a sua cor.</p>
+                <p id="nick-hint" class="nick-hint"></p>
               </div>
-              <input type="text" id="my-name" class="field" placeholder="seu nick" />
+              <input type="text" id="my-name" class="field" placeholder="como no PGN" />
             </div>
           </div>
 
@@ -366,6 +367,6 @@
 
   <div class="toast" id="toast" role="status"></div>
 
-  <script type="module" src="./js/app.js?v=20261219c"></script>
+  <script type="module" src="./js/app.js?v=20261224"></script>
 </body>
 </html>

@@ -27,9 +27,14 @@ export function createHomePage(deps) {
   }
 
   function emptyHtml() {
+    const name = getMyName();
+    const nickLine = name
+      ? ""
+      : `<p>Primeiro, informe o seu nick em <a href="#/dados">Dados</a> — o nome como aparece no PGN.</p>`;
     return `
       <div class="home-empty">
         <h2>Comece importando suas partidas</h2>
+        ${nickLine}
         <p>Sincronize o seu usuário do Chess.com ou arraste um arquivo PGN.</p>
         <div class="home-empty-actions">
           <button type="button" class="primary" data-sync="1">Sincronizar Chess.com</button>

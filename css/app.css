@@ -468,6 +468,8 @@ body[data-page="about"] #about-page { display: block; }
   font-size: 0.88rem;
   width: 200px;
 }
+.nick-hint { margin-top: 0.4rem; }
+.nick-hint:empty { display: none; }
 @media (max-width: 600px) {
   .panel-row { flex-direction: column; align-items: stretch; }
   .field { width: 100%; }
@@ -672,6 +674,7 @@ button.danger { color: var(--danger-ink); border-color: var(--danger-border); }
   font-size: 0.85rem;
 }
 .status-banner.show { display: block; }
+.status-banner a { color: inherit; text-decoration: underline; }
 
 .layout {
   display: grid;
