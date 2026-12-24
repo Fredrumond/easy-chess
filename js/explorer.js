@@ -1,10 +1,11 @@
-import { escapeHtml, formatDate } from "./util.js?v=20261128";
+import { copyPlainText, escapeHtml, formatDate } from "./util.js?v=20261128";
 import { getChess } from "./chess.js?v=20261128";
 import { renderBoard } from "./board.js?v=20261128";
 import { bookForColor, listRepertoire } from "./repertoire.js?v=20261128";
+import { createStudy, findStudyWithPosition, getStudy, notesAt, pathToPosition } from "./studies.js?v=20261128";
 
 export function createExplorerPage(deps) {
-  const { getGames, getMyName, myColor, getGameSans, onOpenGame, showToast } = deps;
+  const { getGames, getMyName, myColor, getGameSans, onOpenGame, onOpenStudy, showToast } = deps;
   let explorerOpen = false;
 let explorerColor = "white";
 let explorerChess = null;
@@ -460,7 +461,55 @@ function explorerControlsHtml() {
     <button type="button" data-ex-nav="back" ${atStart ? "disabled" : ""}>Voltar</button>
     <button type="button" data-ex-nav="next" ${canNext ? "" : "disabled"}>Mais jogado</button>
     <button type="button" data-ex-nav="book" ${bookMove ? "" : "disabled"} title="${escapeHtml(bookTitle)}">Linha</button>
-    <button type="button" data-ex-nav="pgn" ${atStart ? "disabled" : ""} title="Copiar os lances desta linha em PGN">Copiar PGN</button>`;
+    <button type="button" data-ex-nav="pgn" ${atStart ? "disabled" : ""} title="Copiar os lances desta linha em PGN">Copiar PGN</button>
+    ${explorerStudyButtonHtml()}`;
+}
+
+function explorerStudyHit() {
+  if (!explorerChess) return null;
+  return findStudyWithPosition(explorerColor, explorerChess.fen());
+}
+
+function explorerStudyButtonHtml() {
+  const hit = explorerStudyHit();
+  if (hit) {
+    return `<button type="button" data-ex-nav="study" title="Abrir o estudo “${escapeHtml(hit.study.name)}” nesta posição">Abrir estudo</button>`;
+  }
+  return `<button type="button" class="primary" data-ex-nav="study" title="Criar um estudo de ${explorerColorName(explorerColor)} a partir desta linha">Estudar daqui</button>`;
+}
+
+function explorerDefaultStudyName(sans) {
+  const side = explorerColorName(explorerColor);
+  if (sans.length && typeof OpeningBook !== "undefined" && OpeningBook.isReady()) {
+    const hit = OpeningBook.detect(sans);
+    if (hit && hit.name) return `${hit.name} (${side})`;
+  }
+  return `Estudo de ${side}`;
+}
+
+function explorerStudy() {
+  if (!explorerChess || typeof onOpenStudy !== "function") return;
+  const hit = explorerStudyHit();
+  if (hit) {
+    onOpenStudy(hit.study.id, hit.path);
+    return;
+  }
+  const sans = explorerSans();
+  const study = createStudy({ name: explorerDefaultStudyName(sans), color: explorerColor, moves: sans });
+  if (typeof showToast === "function") showToast("Estudo criado.");
+  onOpenStudy(study.id, sans);
+}
+
+function explorerStudyNotesHtml() {
+  if (!explorerChess) return "";
+  const hits = notesAt(explorerColor, explorerChess.fen());
+  if (!hits.length) return "";
+  return hits
+    .map(
+      ({ study, text }) =>
+        `<div class="study-note-card"><div class="study-note-head"><strong>${escapeHtml(study.name)}</strong><button type="button" data-ex-study="${escapeHtml(study.id)}">Abrir</button></div><p>${escapeHtml(text)}</p></div>`
+    )
+    .join("");
 }
 
 function explorerSans() {
@@ -501,36 +550,6 @@ function explorerLinePgn() {
     moves.push(sans[i + 1] ? `${num}. ${sans[i]} ${sans[i + 1]}` : `${num}. ${sans[i]}`);
   }
   return `${headers.join("\n")}\n\n${moves.join(" ")} *\n`;
-}
-
-function copyWithTextarea(text) {
-  return new Promise((resolve, reject) => {
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.top = "0";
-    area.style.left = "0";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
-    area.focus();
-    area.select();
-    try {
-      if (!document.execCommand("copy")) reject(new Error("copy"));
-      else resolve();
-    } catch (err) {
-      reject(err);
-    } finally {
-      area.remove();
-    }
-  });
-}
-
-function copyPlainText(text) {
-  if (navigator.clipboard && window.isSecureContext) {
-    return navigator.clipboard.writeText(text).catch(() => copyWithTextarea(text));
-  }
-  return copyWithTextarea(text);
 }
 
 function copyExplorerPgn() {
@@ -845,6 +864,10 @@ function renderExplorer() {
   if (opening) opening.innerHTML = explorerOpeningHtml();
   if (controls) controls.innerHTML = explorerControlsHtml();
   if (line) line.innerHTML = explorerLineHtml();
+  const studyNotes = document.getElementById("explorer-study");
+  if (studyNotes) studyNotes.innerHTML = explorerStudyNotesHtml();
+  const intro = document.getElementById("explorer-intro");
+  if (intro) intro.textContent = explorerIntroText();
   moves.innerHTML = explorerMovesHtml();
   refs.innerHTML = explorerRefsHtml();
   if (keyChanged) {
@@ -888,6 +911,15 @@ document.getElementById("explorer-page").addEventListener("click", (event) => {
     else if (act === "next") explorerForward();
     else if (act === "book") explorerBookForward();
     else if (act === "pgn") copyExplorerPgn();
+    else if (act === "study") explorerStudy();
+    return;
+  }
+  const studyBtn = event.target.closest("[data-ex-study]");
+  if (studyBtn) {
+    const study = getStudy(studyBtn.dataset.exStudy);
+    if (study && explorerChess && typeof onOpenStudy === "function") {
+      onOpenStudy(study.id, pathToPosition(study, explorerChess.fen()));
+    }
     return;
   }
   const exitBtn = event.target.closest("[data-ex-exit]");

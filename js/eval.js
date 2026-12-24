@@ -55,12 +55,11 @@ export function terminalResult(fen, depth = 10) {
   try {
     const chess = new Chess(fen);
     if (chess.in_checkmate()) {
-      const stm = fen.split(" ")[1];
       return {
         fen,
         bestUci: null,
         cp: null,
-        mate: stm === "w" ? -1 : 1,
+        mate: -1,
         depth,
         terminal: "mate",
         discarded: false,

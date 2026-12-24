@@ -20,6 +20,36 @@ export function formatDate(pgnDate) {
   return pgnDate.replace(/\./g, "/");
 }
 
+function copyWithTextarea(text) {
+  return new Promise((resolve, reject) => {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.top = "0";
+    area.style.left = "0";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.focus();
+    area.select();
+    try {
+      if (!document.execCommand("copy")) reject(new Error("copy"));
+      else resolve();
+    } catch (err) {
+      reject(err);
+    } finally {
+      area.remove();
+    }
+  });
+}
+
+export function copyPlainText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(text).catch(() => copyWithTextarea(text));
+  }
+  return copyWithTextarea(text);
+}
+
 export function readFileAsText(file) {
   if (file.text) return file.text();
   return new Promise((resolve, reject) => {

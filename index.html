@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Easy Chess</title>
-  <link rel="stylesheet" href="./css/app.css?v=20261128" />
+  <link rel="stylesheet" href="./css/app.css?v=20261219e" />
   <script>
     try {
       var theme = localStorage.getItem("easy-chess-theme");
@@ -56,6 +56,10 @@
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>
           <span class="nav-text">Explorador</span>
         </a>
+        <a href="#/estudos" data-nav="study" title="Estudos">
+          <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 8h7M9 12h5"/></svg>
+          <span class="nav-text">Estudos</span>
+        </a>
 
         <p class="nav-section nav-text">Conta</p>
         <a href="#/dados" data-nav="data" title="Dados e backup">
@@ -106,7 +110,7 @@
           <div class="panel about-hero">
             <h2>Para que serve</h2>
             <p>O Easy Chess organiza as suas partidas. Você revisa cada lance com o motor e, no explorador, vê o que você jogou em cada posição.</p>
-            <p>Tudo roda no seu navegador: as partidas, as marcações e as análises do motor ficam salvas aqui, sem conta e sem servidor.</p>
+            <p>Tudo roda no seu navegador: as partidas e as análises do motor ficam salvas aqui, sem conta e sem servidor.</p>
           </div>
 
           <h2 class="panel-label">O ciclo</h2>
@@ -120,7 +124,7 @@
             <li class="panel">
               <span class="about-step-n">2</span>
               <h3>A revisão lance a lance</h3>
-              <p>Cada partida pode ser revista com o motor, que marca sozinho os lances ok, os erros e os críticos.</p>
+              <p>Quando você pedir, o motor analisa a partida: dá a precisão de cada lado e classifica cada lance, do melhor lance ao erro grave.</p>
             </li>
             <li class="panel">
               <span class="about-step-n">3</span>
@@ -135,7 +139,7 @@
             <div class="panel-row">
               <div>
                 <h3>A revisão das suas partidas</h3>
-                <p>O motor marca os lances ok, os erros e os críticos enquanto você percorre a partida.</p>
+                <p>Clique em Analisar partida para ver a precisão, o gráfico de avaliação e a nota de cada lance.</p>
               </div>
             </div>
             <div class="panel-row">
@@ -155,7 +159,7 @@
           <h2 class="panel-label">As telas</h2>
           <div class="panel about-screens">
             <a class="panel-row" href="#/inicio"><div><h3>Início</h3><p>Partidas recentes, rating e atalhos para as outras telas.</p></div></a>
-            <a class="panel-row" href="#/partidas"><div><h3>Partidas</h3><p>Lista com filtros por linha de lances, cor, resultado, data e abertura. Revisão com motor, marcações e comparação entre partidas.</p></div></a>
+            <a class="panel-row" href="#/partidas"><div><h3>Partidas</h3><p>Lista com filtros por linha de lances, cor, resultado, data e abertura. Revisão com motor e comparação entre partidas.</p></div></a>
             <a class="panel-row" href="#/estatisticas"><div><h3>Estatísticas</h3><p>Rating, resultados e desempenho por abertura.</p></div></a>
             <a class="panel-row" href="#/explorador"><div><h3>Explorador</h3><p>A árvore das suas partidas, com o que você jogou em cada posição.</p></div></a>
             <a class="panel-row" href="#/dados"><div><h3>Dados</h3><p>Seu nick, sincronização com o Chess.com, importação e backup.</p></div></a>
@@ -270,6 +274,7 @@
               <p class="explorer-opening" id="explorer-opening"></p>
               <div class="controls" id="explorer-controls"></div>
               <div class="explorer-line" id="explorer-line"></div>
+              <div class="explorer-study" id="explorer-study"></div>
             </div>
             <div class="explorer-panels">
               <div id="explorer-moves"></div>
@@ -277,6 +282,10 @@
             </div>
           </div>
         </div>
+      </section>
+
+      <section id="study-page" class="page" aria-label="Estudos de repertório">
+        <div class="explorer-wrap" id="study-root"></div>
       </section>
 
       <section id="data-page" class="page" aria-label="Dados e backup">
@@ -313,7 +322,7 @@
             <div class="panel-row">
               <div>
                 <h3>Exportar PGN anotado</h3>
-                <p>Exporta as partidas que estão visíveis com os filtros atuais, com as suas marcações.</p>
+                <p>Exporta as partidas que estão visíveis com os filtros atuais.</p>
               </div>
               <button type="button" id="btn-export-pgn">Exportar PGN</button>
             </div>
@@ -324,7 +333,7 @@
             <div class="panel-row">
               <div>
                 <h3>Exportar backup</h3>
-                <p>Arquivo JSON com todas as partidas, marcações e análises do motor.</p>
+                <p>Arquivo JSON com todas as partidas, análises do motor e estudos.</p>
               </div>
               <button type="button" id="btn-export">Exportar JSON</button>
             </div>
@@ -357,6 +366,6 @@
 
   <div class="toast" id="toast" role="status"></div>
 
-  <script type="module" src="./js/app.js?v=20261128"></script>
+  <script type="module" src="./js/app.js?v=20261219c"></script>
 </body>
 </html>

@@ -1,28 +1,5 @@
 import { getChess } from "./chess.js?v=20261128";
 
-export const PATTERNS = [
-  { id: "padrao", label: "Padrão" },
-  { id: "ideia", label: "Ideia" },
-  { id: "erro", label: "Erro" },
-  { id: "critico", label: "Crítico" },
-  { id: "ok", label: "Ok" },
-];
-
-export const PATTERN_NAG = {
-  ok: "$1", // !
-  erro: "$2", // ?
-  critico: "$4", // ??
-  ideia: "$5", // !?
-};
-
-export const PATTERN_COMMENT = {
-  padrao: "padrão",
-  ideia: "ideia",
-  erro: "erro",
-  critico: "crítico",
-  ok: "ok",
-};
-
 export function normalizeAnchor(raw) {
   if (!raw || typeof raw !== "object") return null;
   const t = raw.t == null ? null : Number(raw.t);
@@ -149,9 +126,6 @@ export function gameToAnnotatedPgn(game) {
     const ply = idx + 1;
     if (ply % 2 === 1) body += `${Math.ceil(ply / 2)}. `;
     body += move.san;
-    const pat = game.patterns && game.patterns[ply];
-    if (pat && PATTERN_NAG[pat]) body += ` ${PATTERN_NAG[pat]}`;
-    if (pat && PATTERN_COMMENT[pat]) body += ` {${PATTERN_COMMENT[pat]}}`;
     body += " ";
     chess.move(move);
   });

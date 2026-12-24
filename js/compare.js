@@ -13,10 +13,6 @@ export function createCompare(deps) {
     outcomeForMe,
     myOrientation,
     hintAttr,
-    patternButtonsHtml,
-    setPattern,
-    getActivePattern,
-    setActivePattern,
     persist,
     cancelStudy,
     findGame,
@@ -101,16 +97,12 @@ function renderCompare() {
 
   const divergence = findDivergence(selected);
 
-  // default ply: divergência (se houver), senão padrão marcado, senão fim do limite
+  // default ply: divergência (se houver), senão fim do limite
   selected.forEach((g) => {
     const pos = buildPositions(g.pgn);
     const limitPly = maxPlyForCompareLimit(pos.length);
     if (comparePly[g.id] == null) {
-      const marked = Object.keys(g.patterns || {})
-        .map(Number)
-        .filter((p) => p > 0 && p <= limitPly)
-        .sort((a, b) => a - b)[0];
-      comparePly[g.id] = divergence?.ply || marked || limitPly;
+      comparePly[g.id] = divergence?.ply || limitPly;
     } else {
       comparePly[g.id] = Math.max(0, Math.min(comparePly[g.id], limitPly));
     }
@@ -124,15 +116,13 @@ function renderCompare() {
     )
     .join("");
 
-  /** Classes visuais: caminho comum = roxo; divergência = laranja forte; marcação manual prevalece (exceto diverge). */
-  function compareMoveClasses(ply, manualPat, currentPly, hasSan) {
+  /** Classes visuais: caminho comum = roxo; divergência = laranja forte. */
+  function compareMoveClasses(ply, currentPly, hasSan) {
     if (!hasSan) return "";
     const parts = [];
     if (currentPly === ply) parts.push("active-cell");
     if (divergence && divergence.ply === ply) {
       parts.push("diverge-cell");
-    } else if (manualPat) {
-      parts.push("pat-" + manualPat);
     } else if (!divergence || ply < divergence.ply) {
       parts.push("auto-shared");
     }
@@ -159,12 +149,10 @@ function renderCompare() {
         const bPly = n * 2;
         const w = pos[wPly];
         const b = pos[bPly];
-        const wPat = (g.patterns && g.patterns[wPly]) || "";
-        const bPat = (g.patterns && g.patterns[bPly]) || "";
         rows += `<tr>
           <td style="color:#888;text-align:right;width:1.6rem">${n}</td>
-          <td class="${compareMoveClasses(wPly, wPat, ply, !!w)}" data-gid="${g.id}" data-ply="${wPly}"${w ? hintAttr(g, wPly) : ""}>${w ? escapeHtml(w.san) : ""}</td>
-          <td class="${compareMoveClasses(bPly, bPat, ply, !!b)}" data-gid="${g.id}" data-ply="${bPly}"${b ? hintAttr(g, bPly) : ""}>${b ? escapeHtml(b.san) : ""}</td>
+          <td class="${compareMoveClasses(wPly, ply, !!w)}" data-gid="${g.id}" data-ply="${wPly}"${w ? hintAttr(g, wPly) : ""}>${w ? escapeHtml(w.san) : ""}</td>
+          <td class="${compareMoveClasses(bPly, ply, !!b)}" data-gid="${g.id}" data-ply="${bPly}"${b ? hintAttr(g, bPly) : ""}>${b ? escapeHtml(b.san) : ""}</td>
         </tr>`;
       }
 
@@ -244,10 +232,9 @@ function renderCompare() {
           <input type="checkbox" id="compare-lockstep" ${getLockstep() ? "checked" : ""} />
           Mover juntas
         </label>
-        ${patternButtonsHtml()}
         <button type="button" id="btn-goto-limit">Ir ao último do limite</button>
         <button type="button" id="btn-exit-compare" title="Voltar para a partida">Sair</button>
-        <span style="font-size:0.8rem;color:var(--muted)">← → navegam todas · direito marca padrão</span>
+        <span style="font-size:0.8rem;color:var(--muted)">← → navegam todas</span>
       </div>
       <div class="compare-row">${cols}</div>
     </div>`;
@@ -310,15 +297,6 @@ function renderCompare() {
     }
   };
 
-  document.querySelectorAll("#pattern-bar .pat-btn").forEach((btn) => {
-    btn.onclick = () => {
-      setActivePattern(btn.dataset.pat);
-      document.querySelectorAll("#pattern-bar .pat-btn").forEach((b) => {
-        b.classList.toggle("selected", b.dataset.pat === getActivePattern());
-      });
-    };
-  });
-
   document.getElementById("btn-all-start").onclick = () => {
     setComparePlyAll(0);
     renderCompare();
@@ -364,11 +342,6 @@ function renderCompare() {
       const ply = Number(td.dataset.ply);
       if (getLockstep()) setComparePlyAll(ply);
       else comparePly[td.dataset.gid] = ply;
-      renderCompare();
-    };
-    td.oncontextmenu = (e) => {
-      e.preventDefault();
-      setPattern(td.dataset.gid, Number(td.dataset.ply), getActivePattern());
       renderCompare();
     };
   });

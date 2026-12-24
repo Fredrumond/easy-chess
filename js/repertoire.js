@@ -1,12 +1,12 @@
+import { listStudies, studiesVersion } from "./studies.js?v=20261128";
+
 /**
- * Repertório: o livro que o explorador lê.
- * A lista está vazia. Cada entrada terá cor, linha principal e variantes aceitas.
+ * Repertório: o livro que o explorador lê, montado a partir dos estudos.
+ * Cada estudo tem cor, linha principal e variantes aceitas.
  * Em cada posição, o livro guarda os lances que mantêm a linha.
  * Lances em SAN, a partir da posição inicial. Um lance pode ser "SAN"
  * ou ["SAN", "comentário"].
  */
-
-const RAW = [];
 
 function sanOf(entry) {
   return Array.isArray(entry) ? entry[0] : entry;
@@ -72,10 +72,35 @@ function build(raw) {
   };
 }
 
-const REPERTOIRE = RAW.map(build);
+let cache = null;
+let cacheVersion = -1;
+
+function repertoire() {
+  if (cache && cacheVersion === studiesVersion()) return cache;
+  cache = [];
+  cacheVersion = studiesVersion();
+  if (typeof Chess === "undefined") return cache;
+  for (const study of listStudies()) {
+    const [main, ...rest] = study.lines;
+    if (!main || !main.length) continue;
+    const raw = {
+      id: study.id,
+      name: study.name,
+      color: study.color,
+      main,
+      variants: rest.map((moves, i) => ({ id: `variante ${i + 2}`, moves })),
+    };
+    try {
+      cache.push(build(raw));
+    } catch (err) {
+      console.error("repertório", err);
+    }
+  }
+  return cache;
+}
 
 export function listRepertoire() {
-  return REPERTOIRE.slice();
+  return repertoire().slice();
 }
 
 /**
@@ -85,7 +110,7 @@ export function listRepertoire() {
 function booksForColor(color, fen) {
   const key = positionKey(fen);
   const hits = [];
-  for (const rep of REPERTOIRE) {
+  for (const rep of repertoire()) {
     if (rep.color !== color) continue;
     const slot = rep.book.get(key);
     if (slot) hits.push({ rep, slot });

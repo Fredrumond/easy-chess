@@ -1,8 +1,8 @@
 import { escapeHtml, formatDate } from "./util.js?v=20261128";
-import { playedAtFromParts } from "./pgn.js?v=20261128";
+import { playedAtFromParts } from "./pgn.js?v=20261219";
 
 const SHORTCUTS = [
-  { page: "games", title: "Partidas", text: "Revise lance a lance com o motor e marque padrões." },
+  { page: "games", title: "Partidas", text: "Revise lance a lance e analise com o motor quando quiser." },
   { page: "stats", title: "Estatísticas", text: "Rating, resultados e desempenho por abertura." },
   { page: "explorer", title: "Explorador", text: "O que você mais jogou em cada posição." },
   { page: "about", title: "Como funciona", text: "Para que serve o app." },

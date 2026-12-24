@@ -2,7 +2,6 @@ import { uid, escapeHtml, formatDate, readFileAsText } from "./util.js?v=2026112
 import { loadStore, saveStore } from "./store.js?v=20261128";
 import { getChess } from "./chess.js?v=20261128";
 import {
-  PATTERNS,
   normalizeAnchor,
   playedAtFromParts,
   momentEnd,
@@ -12,7 +11,7 @@ import {
   splitPgnGames,
   parseHeaders,
   gameToAnnotatedPgn,
-} from "./pgn.js?v=20261128";
+} from "./pgn.js?v=20261219";
 import {
   getGameSans as sansOfGame,
   gameSearchHay,
@@ -22,11 +21,14 @@ import {
 } from "./game.js?v=20261128";
 import { renderBoard } from "./board.js?v=20261128";
 import { createFeedback } from "./ui.js?v=20261128";
-import { normUci, toWhite, whiteShare, uciToSan, terminalResult, formatEval } from "./eval.js?v=20261128";
+import { normUci, toWhite, whiteShare, uciToSan, terminalResult, formatEval } from "./eval.js?v=20261219";
+import { gradeAt, gradeLabel, gradeMark, reportHtml, plyFromChartClick } from "./report.js?v=20261219b";
 import { createStatsPage } from "./stats.js?v=20261128";
 import { createExplorerPage } from "./explorer.js?v=20261128";
-import { createCompare } from "./compare.js?v=20261128";
-import { createHomePage } from "./home.js?v=20261128";
+import { createStudyPage } from "./study.js?v=20261128";
+import { listStudies, replaceStudies } from "./studies.js?v=20261128";
+import { createCompare } from "./compare.js?v=20261219";
+import { createHomePage } from "./home.js?v=20261219";
 import { createNav } from "./nav.js?v=20261128";
 import {
   listArchives,
@@ -125,7 +127,6 @@ let compareListOpen = false;
 let plyIndex = 0;
 let positions = [];
 let lastMove = null;
-let activePattern = "padrao";
 
 els.myName.value = myName;
 
@@ -892,21 +893,6 @@ function findGame(id) {
   return games.find((g) => g.id === id);
 }
 
-function setPattern(gameId, ply, patternId) {
-  const game = findGame(gameId);
-  if (!game) return;
-  if (!game.patterns) game.patterns = {};
-  if (!game.patternSource) game.patternSource = {};
-  if (!patternId || game.patterns[ply] === patternId) {
-    delete game.patterns[ply];
-    game.patternSource[ply] = "user";
-  } else {
-    game.patterns[ply] = patternId;
-    game.patternSource[ply] = "user";
-  }
-  persist();
-}
-
 function paintFiltersBadge() {
   const extra = [
     filters.color !== "all",
@@ -999,18 +985,6 @@ function renderList() {
     .join("");
 }
 
-function patternButtonsHtml() {
-  return `
-    <div class="pattern-bar" id="pattern-bar">
-      <span class="label" title="Clique com o botão direito num lance para aplicar a marca escolhida. O motor marca ok, erro e crítico sozinho.">Marcar</span>
-      ${PATTERNS.map(
-        (p) =>
-          `<button type="button" class="pat-btn ${activePattern === p.id ? "selected" : ""}" data-pat="${p.id}" title="${p.label}"><i></i>${p.label}</button>`
-      ).join("")}
-      <button type="button" class="pat-btn ${activePattern === "" ? "selected" : ""}" data-pat="" title="Apagar marcação"><i></i>Apagar</button>
-    </div>`;
-}
-
 function selectGame(id) {
   selectedId = id;
   mode = "view";
@@ -1033,7 +1007,7 @@ function goToPly(index) {
   updateViewerBoard();
   updateMovesActive();
   previewEngine();
-  scheduleStudy();
+  paintReport();
 }
 
 function updateViewerBoard() {
@@ -1076,11 +1050,11 @@ function updateMovesActive() {
   });
 }
 
-const ENGINE_DEPTH = 10;
+const ENGINE_DEPTH = 14;
 const ENGINE_OK = 100;
 const ENGINE_ERRO = 300;
 let studyGen = 0;
-let studyTimer = null;
+let analyzingId = null;
 let engineClient = null;
 let engineBoot = null;
 let engineFailed = false;
@@ -1088,12 +1062,7 @@ const fenCache = new Map();
 
 function cancelStudy() {
   studyGen++;
-  clearTimeout(studyTimer);
-}
-
-function scheduleStudy() {
-  clearTimeout(studyTimer);
-  studyTimer = setTimeout(studyCurrent, 140);
+  analyzingId = null;
 }
 
 function bootEngine() {
@@ -1121,7 +1090,14 @@ function classFromLoss(loss) {
 function paintEval(row, orientation) {
   const bar = document.getElementById("eval-bar");
   const fill = document.getElementById("eval-fill");
-  if (!bar || !fill || !row) return;
+  if (!bar || !fill) return;
+  if (!row) {
+    fill.style.height = "50%";
+    fill.style.background = "";
+    bar.style.background = "";
+    bar.title = "Sem análise";
+    return;
+  }
   const whiteBottom = orientation !== "black";
   const share = whiteShare(row.wcp || 0);
   const bottomPct = whiteBottom ? share : 100 - share;
@@ -1140,53 +1116,61 @@ function paintEval(row, orientation) {
   bar.title = label;
 }
 
-function userMark(game, ply) {
-  if (!game || !game.patternSource || game.patternSource[ply] !== "user") return null;
-  return game.patterns ? game.patterns[ply] || "" : "";
+function analysisProgress(game) {
+  let done = 0;
+  for (let i = 0; i < positions.length; i++) {
+    if (rowReady(game.engine && game.engine[i], i)) done++;
+  }
+  return { done, total: positions.length };
 }
 
-function paintEnginePanel(game, ply, row, pending) {
+function engineActionHtml(game) {
+  if (engineFailed) return "";
+  if (analyzingId === game.id) {
+    const { done, total } = analysisProgress(game);
+    return `<span class="engine-muted">Analisando… ${done} de ${total}</span><button type="button" data-engine="stop">Parar</button>`;
+  }
+  const { done, total } = analysisProgress(game);
+  if (done >= total) return "";
+  const label = done ? "Continuar análise" : "Analisar partida";
+  return `<button type="button" class="primary" data-engine="start">${label}</button>`;
+}
+
+function paintEnginePanel(game, ply) {
   const el = document.getElementById("engine-panel");
   if (!el) return;
+  const row = game.engine && game.engine[ply];
+  const lines = [];
   if (engineFailed) {
-    el.innerHTML = `<span class="loss-erro">Motor indisponível nesta sessão.</span>`;
-    return;
+    lines.push(`<span class="loss-erro">Motor indisponível nesta sessão.</span>`);
+  } else if (!row) {
+    const msg = analyzingId === game.id ? "Esta posição ainda não foi analisada." : "Partida sem análise do motor.";
+    lines.push(`<span class="engine-muted">${msg}</span>`);
+  } else {
+    const evalText =
+      row.terminal === "mate" ? "Xeque-mate" : row.terminal === "draw" ? "Empate" : formatEval(row.wcp || 0, row.wmate);
+    lines.push(`<div>Avaliação <strong>${escapeHtml(evalText)}</strong></div>`);
+    if (ply > 0 && row.klass) {
+      const grade = positions[ply] ? gradeAt(game, positions, ply) : null;
+      const label = grade ? gradeLabel(grade).toLowerCase() : "";
+      const loss = (Math.max(0, row.loss || 0) / 100).toFixed(1);
+      lines.push(
+        `<div>Melhor lance <strong>${escapeHtml(row.best || "—")}</strong> · jogado <strong>${escapeHtml(row.played || "—")}</strong></div>`
+      );
+      lines.push(`<div class="engine-grade ${grade || ""}">${loss} peões${label ? ` · ${label}` : ""}</div>`);
+    } else if (ply === 0 && row.best) {
+      lines.push(`<div>Melhor lance <strong>${escapeHtml(row.best)}</strong></div>`);
+    }
   }
-  if (!row) {
-    el.innerHTML = `<span class="engine-muted">${pending ? "Analisando…" : "Carregando motor…"}</span>`;
-    return;
-  }
-  const evalText =
-    row.terminal === "mate" ? "Xeque-mate" : row.terminal === "draw" ? "Empate" : formatEval(row.wcp || 0, row.wmate);
-  const lines = [
-    `<div>Avaliação <strong>${escapeHtml(evalText)}</strong>${
-      pending ? ` <span class="engine-muted">· atualizando</span>` : ""
-    }</div>`,
-  ];
-  if (ply > 0 && row.klass) {
-    const label = row.klass === "critico" ? "crítico" : row.klass;
-    const loss = (Math.max(0, row.loss || 0) / 100).toFixed(1);
-    lines.push(
-      `<div>Melhor lance <strong>${escapeHtml(row.best || "—")}</strong> · jogado <strong>${escapeHtml(row.played || "—")}</strong></div>`
-    );
-    const mine = userMark(game, ply);
-    const names = { padrao: "padrão", ideia: "ideia", erro: "erro", critico: "crítico", ok: "ok" };
-    const mineNote = mine && mine !== row.klass ? ` · sua marca ${names[mine] || mine}` : "";
-    lines.push(`<div class="loss-${row.klass}">${loss} peões · ${label}${mineNote}</div>`);
-  } else if (ply === 0 && row.best) {
-    lines.push(`<div>Melhor lance <strong>${escapeHtml(row.best)}</strong></div>`);
-  } else if (pending) {
-    lines.push(`<span class="engine-muted">Calculando o lance…</span>`);
-  }
-  el.innerHTML = lines.join("");
+  el.innerHTML = `<div class="engine-info">${lines.join("")}</div><div class="engine-action">${engineActionHtml(game)}</div>`;
 }
 
 function previewEngine() {
   const game = findGame(selectedId);
   if (!game || mode !== "view") return;
   const row = game.engine && game.engine[plyIndex];
-  if (row) paintEval(row, myOrientation(game));
-  paintEnginePanel(game, plyIndex, row || null, !engineFailed);
+  paintEval(row || null, myOrientation(game));
+  paintEnginePanel(game, plyIndex);
 }
 
 function summarizeMove(ply, cur, prev) {
@@ -1223,22 +1207,6 @@ function summarizeMove(ply, cur, prev) {
   return row;
 }
 
-function applyEngineClass(game, ply, klass) {
-  if (!klass) return false;
-  if (!game.patterns) game.patterns = {};
-  if (!game.patternSource) game.patternSource = {};
-  const src = game.patternSource[ply];
-  if (src === "user") return false;
-  if (game.patterns[ply] && src !== "engine") {
-    game.patternSource[ply] = "user";
-    return false;
-  }
-  if (game.patterns[ply] === klass && src === "engine") return false;
-  game.patterns[ply] = klass;
-  game.patternSource[ply] = "engine";
-  return true;
-}
-
 function bestMoveHint(game, ply) {
   const row = game && game.engine && game.engine[ply];
   if (!row || !row.best) return "";
@@ -1260,26 +1228,42 @@ function paintMoveHint(game, ply) {
   else delete el.dataset.hint;
 }
 
-function paintMoveClass(ply, klass) {
-  const el = document.querySelector(`#viewer-moves td.ply[data-ply="${ply}"]`);
-  if (!el) return;
-  el.classList.remove("pat-padrao", "pat-ideia", "pat-erro", "pat-critico", "pat-ok");
-  if (klass) el.classList.add("pat-" + klass);
-}
-
 function storeEngineRow(game, ply, row) {
   if (!game.engine) game.engine = {};
   game.engine[ply] = row;
-  if (row.klass) {
-    const changed = applyEngineClass(game, ply, row.klass);
-    const shown = game.patterns[ply];
-    if (changed || game.patternSource[ply] === "engine") paintMoveClass(ply, shown);
-  }
   paintMoveHint(game, ply);
+  if (mode === "view" && selectedId === game.id) {
+    paintMoveGrade(game, ply);
+    paintMoveGrade(game, ply + 1);
+    paintReport();
+  }
+}
+
+function gradeSpan(game, ply) {
+  const grade = gradeAt(game, positions, ply);
+  const mark = grade ? gradeMark(grade) : "";
+  return mark ? `<span class="mv-grade ${grade}" title="${escapeHtml(gradeLabel(grade))}">${mark}</span>` : "";
+}
+
+function paintMoveGrade(game, ply) {
+  const el = document.querySelector(`#viewer-moves td.ply[data-ply="${ply}"]`);
+  if (!el || !positions[ply]) return;
+  el.innerHTML = escapeHtml(positions[ply].san) + gradeSpan(game, ply);
+}
+
+function paintReport() {
+  const el = document.getElementById("game-report");
+  const game = findGame(selectedId);
+  if (!el || !game || mode !== "view" || !positions.length) return;
+  el.innerHTML = reportHtml(game, positions, plyIndex, myColor(game));
 }
 
 function rowReady(row, ply) {
   if (!row || (row.depth || 0) < ENGINE_DEPTH - 1) return false;
+  if (row.terminal === "mate" && positions[ply]) {
+    const whiteMated = String(positions[ply].fen).split(" ")[1] === "w";
+    if ((row.wcp < 0) !== whiteMated) return false;
+  }
   if (ply === 0) return true;
   return !!row.klass;
 }
@@ -1290,7 +1274,7 @@ async function analyzeFen(fen, onInfo) {
     if (onInfo) onInfo(hit);
     return hit;
   }
-  const terminal = terminalResult(fen);
+  const terminal = terminalResult(fen, ENGINE_DEPTH);
   if (terminal) {
     fenCache.set(fen, terminal);
     if (onInfo) onInfo(terminal);
@@ -1301,73 +1285,50 @@ async function analyzeFen(fen, onInfo) {
   return result;
 }
 
-async function studyCurrent() {
-  const my = ++studyGen;
+function startAnalysis() {
   const game = findGame(selectedId);
-  if (mode !== "view" || !game || !positions.length) return;
-  const ply = plyIndex;
-  const had = game.engine && game.engine[ply];
-  if (had) {
-    paintEval(had, myOrientation(game));
-    paintEnginePanel(game, ply, had, true);
-  }
+  if (mode !== "view" || !game || !positions.length || analyzingId === game.id) return;
+  cancelStudy();
+  analyzingId = game.id;
+  previewEngine();
+  runAnalysis(game, studyGen);
+}
 
+function stopAnalysis() {
+  cancelStudy();
+  persist();
+  previewEngine();
+}
+
+async function runAnalysis(game, my) {
   try {
     await bootEngine();
   } catch (err) {
     console.error(err);
     engineFailed = true;
-    paintEnginePanel(game, ply, null, false);
-    showBanner("Motor indisponível. A barra de avaliação não vai aparecer nesta sessão.");
+    analyzingId = null;
+    previewEngine();
+    showBanner("Motor indisponível. A análise não vai funcionar nesta sessão.");
     return;
   }
-  if (my !== studyGen || plyIndex !== ply || selectedId !== game.id) return;
-
-  const fen = positions[ply].fen;
-  const cur = await analyzeFen(fen, (info) => {
-    if (my !== studyGen || plyIndex !== ply) return;
-    const white = toWhite(info, fen);
-    paintEval(
-      { wcp: white.wcp, wmate: white.wmate, terminal: info.terminal || null },
-      myOrientation(game)
-    );
-  });
-  if (my !== studyGen || cur.discarded || plyIndex !== ply) return;
-
-  let prev = null;
-  if (ply > 0) {
-    prev = await analyzeFen(positions[ply - 1].fen);
-    if (my !== studyGen || prev.discarded || plyIndex !== ply) return;
-  }
-  const row = summarizeMove(ply, cur, prev);
-  if ((row.depth || 0) < ENGINE_DEPTH - 1 && !cur.terminal) return;
-  storeEngineRow(game, ply, row);
-  persist();
-  if (my !== studyGen || plyIndex !== ply) return;
-  paintEval(row, myOrientation(game));
-  paintEnginePanel(game, ply, row, true);
-
+  const live = () => my === studyGen && mode === "view" && selectedId === game.id;
   for (let i = 0; i < positions.length; i++) {
-    if (my !== studyGen || mode !== "view" || selectedId !== game.id) return;
+    if (!live()) break;
     if (rowReady(game.engine && game.engine[i], i)) continue;
     const step = await analyzeFen(positions[i].fen);
-    if (my !== studyGen || step.discarded) return;
-    const prevStep = i > 0 ? fenCache.get(positions[i - 1].fen) : null;
-    if (i > 0 && !prevStep) continue;
+    if (!live() || step.discarded) break;
+    const prevStep = i > 0 ? fenCache.get(positions[i - 1].fen) || (await analyzeFen(positions[i - 1].fen)) : null;
+    if (!live() || (prevStep && prevStep.discarded)) break;
     const done = summarizeMove(i, step, prevStep);
-    if (!rowReady(done, i) && !step.terminal) continue;
     storeEngineRow(game, i, done);
-    if (i === plyIndex && selectedId === game.id && mode === "view") {
-      paintEval(done, myOrientation(game));
-      paintEnginePanel(game, i, done, true);
-    }
+    if (i % 10 === 0) persist();
+    if (i === plyIndex) paintEval(done, myOrientation(game));
+    paintEnginePanel(game, plyIndex);
   }
-  if (my !== studyGen) return;
   persist();
-  if (mode === "view" && selectedId === game.id) {
-    const shown = game.engine && game.engine[plyIndex];
-    if (shown) paintEnginePanel(game, plyIndex, shown, false);
-  }
+  if (my !== studyGen) return;
+  analyzingId = null;
+  if (mode === "view" && selectedId === game.id) previewEngine();
 }
 
 function renderViewer() {
@@ -1402,11 +1363,9 @@ function renderViewer() {
     const moveNum = Math.ceil(i / 2);
     const whitePos = positions[i];
     const blackPos = positions[i + 1];
-    const whitePat = (game.patterns && game.patterns[i]) || "";
-    const blackPat = blackPos && game.patterns && game.patterns[i + 1] ? game.patterns[i + 1] : "";
-    const whiteCell = `<td class="ply ${whitePat ? "pat-" + whitePat : ""}" data-ply="${i}"${hintAttr(game, i)}>${escapeHtml(whitePos.san)}</td>`;
+    const whiteCell = `<td class="ply" data-ply="${i}"${hintAttr(game, i)}>${escapeHtml(whitePos.san)}${gradeSpan(game, i)}</td>`;
     const blackCell = blackPos
-      ? `<td class="ply ${blackPat ? "pat-" + blackPat : ""}" data-ply="${i + 1}"${hintAttr(game, i + 1)}>${escapeHtml(blackPos.san)}</td>`
+      ? `<td class="ply" data-ply="${i + 1}"${hintAttr(game, i + 1)}>${escapeHtml(blackPos.san)}${gradeSpan(game, i + 1)}</td>`
       : `<td class="empty-cell">—</td>`;
     moveRows.push(`<tr><td class="num">${moveNum}</td>${whiteCell}${blackCell}</tr>`);
   }
@@ -1435,10 +1394,9 @@ function renderViewer() {
           ${game.termination ? `<span>${escapeHtml(game.termination)}</span>` : ""}
         </div>
       </div>
-      ${patternButtonsHtml()}
       <div class="viewer-play">
         <div class="viewer-board-col">
-          <div class="engine-panel" id="engine-panel">Carregando motor…</div>
+          <div class="engine-panel" id="engine-panel"></div>
           <div class="board-row">
             <div class="eval-col" title="Avaliação do motor">
               <div class="eval-bar" id="eval-bar"><div class="eval-fill" id="eval-fill"></div></div>
@@ -1459,7 +1417,20 @@ function renderViewer() {
           <div class="moves-scroll">${movesHtml}</div>
         </div>
       </div>
+      <div class="game-report" id="game-report"></div>
     </div>`;
+
+  document.getElementById("engine-panel").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-engine]");
+    if (!btn) return;
+    if (btn.dataset.engine === "start") startAnalysis();
+    else stopAnalysis();
+  });
+
+  document.getElementById("game-report").addEventListener("click", (e) => {
+    const svg = e.target.closest("#rep-chart");
+    if (svg) goToPly(plyFromChartClick(svg, e, positions));
+  });
 
   document.getElementById("btn-start").onclick = () => goToPly(0);
   document.getElementById("btn-prev").onclick = () => goToPly(plyIndex - 1);
@@ -1472,28 +1443,10 @@ function renderViewer() {
     previewEngine();
   };
 
-  document.querySelectorAll("#pattern-bar .pat-btn").forEach((btn) => {
-    btn.onclick = () => {
-      activePattern = btn.dataset.pat;
-      document.querySelectorAll("#pattern-bar .pat-btn").forEach((b) => {
-        b.classList.toggle("selected", b.dataset.pat === activePattern);
-      });
-    };
-  });
-
   const movesEl = document.getElementById("viewer-moves");
   if (movesEl) {
     movesEl.querySelectorAll(".ply").forEach((el) => {
       el.onclick = () => goToPly(Number(el.dataset.ply));
-    });
-    movesEl.addEventListener("contextmenu", (e) => {
-      const el = e.target.closest(".ply");
-      if (!el) return;
-      e.preventDefault();
-      const ply = Number(el.dataset.ply);
-      setPattern(game.id, ply, activePattern);
-      renderViewer();
-      goToPly(ply);
     });
   }
 
@@ -1536,6 +1489,18 @@ const explorerPage = createExplorerPage({
     selectGame(id);
     goToPly(ply);
   },
+  onOpenStudy(id, path) {
+    navigate("study");
+    studyPage.openAt(id, path);
+  },
+  showToast,
+});
+
+const studyPage = createStudyPage({
+  onOpenExplorer(spec) {
+    explorerPage.openAt(spec);
+    navigate("explorer");
+  },
   showToast,
 });
 
@@ -1552,12 +1517,6 @@ const comparePage = createCompare({
   outcomeForMe,
   myOrientation,
   hintAttr,
-  patternButtonsHtml,
-  setPattern,
-  getActivePattern: () => activePattern,
-  setActivePattern: (id) => {
-    activePattern = id;
-  },
   persist,
   cancelStudy,
   findGame,
@@ -1584,9 +1543,10 @@ const PAGES = {
   games: { path: "partidas", title: "Partidas" },
   stats: { path: "estatisticas", title: "Estatísticas" },
   explorer: { path: "explorador", title: "Explorador" },
+  study: { path: "estudos", title: "Estudos" },
   data: { path: "dados", title: "Dados" },
 };
-const screens = { stats: statsPage, explorer: explorerPage };
+const screens = { stats: statsPage, explorer: explorerPage, study: studyPage };
 let page = null;
 
 function pageFromHash() {
@@ -1669,6 +1629,7 @@ els.backupInput.addEventListener("change", async (e) => {
     if (typeof data.compareLockstep === "boolean") compareLockstep = data.compareLockstep;
     importAnchor = normalizeAnchor(data.importAnchor);
     if (!importAnchor && games.length) importAnchor = buildImportAnchor();
+    if (Array.isArray(data.studies)) replaceStudies(data.studies);
     els.myName.value = myName;
     selectedId = games[0]?.id ?? null;
     compareIds = new Set();
@@ -1686,7 +1647,7 @@ els.backupInput.addEventListener("change", async (e) => {
 
 els.exportBtn.addEventListener("click", () => {
   const blob = new Blob(
-    [JSON.stringify({ myName, compareMoveCount, compareLockstep, importAnchor, games }, null, 2)],
+    [JSON.stringify({ myName, compareMoveCount, compareLockstep, importAnchor, games, studies: listStudies() }, null, 2)],
     { type: "application/json" }
   );
   const a = document.createElement("a");
@@ -1878,6 +1839,10 @@ document.addEventListener("keydown", (e) => {
     explorerPage.handleKey(e);
     return;
   }
+  if (page === "study") {
+    studyPage.handleKey(e);
+    return;
+  }
   if (page !== "games") return;
 
   if (mode === "compare" && compareIds.size >= 2) {
@@ -1938,7 +1903,6 @@ try {
 
 showPage(pageFromHash());
 renderAll();
-bootEngine().catch(() => {});
 
 if (typeof OpeningBook !== "undefined" && OpeningBook.isReady() && games.length) {
   showToast(`Aberturas: ${openingsTagged}/${games.length} com ECO.`);
