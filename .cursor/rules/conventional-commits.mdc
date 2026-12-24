@@ -14,6 +14,7 @@ Tipos: `feat` `fix` `docs` `style` `refactor` `perf` `test` `build` `ci` `chore`
 - Breaking change: `!` no prefixo e/ou footer `BREAKING CHANGE:`.
 - Um type por commit. Não misturar feat e fix no mesmo commit.
 - Título do PR no mesmo formato. Preferir squash merge em `develop`.
+- Release para `main`: `chore(release): vX.Y.Z` com merge commit.
 
 Exemplos:
 

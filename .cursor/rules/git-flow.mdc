@@ -9,6 +9,7 @@ alwaysApply: true
 - `develop` é a branch de integração. Toda feature sai dela.
 - Nomear branches pelo type: `feat/<nome>`, `fix/<nome>`, `docs/<nome>`, `chore/<nome>`, `hotfix/<nome>`.
 - Commits e título do PR seguem Conventional Commits 1.0.0.
-- Abrir PR com base `develop`. Não abrir PR de feature para `main`.
-- Publicar no site: PR de `develop` para `main`.
+- Abrir PR de feature com base `develop`. Não abrir PR de feature para `main`.
+- Release: PR `develop` → `main` com título `chore(release): vX.Y.Z`. Merge commit, não squash.
+- Tag anotada `vX.Y.Z` na `main` e push da tag. Isso cria a GitHub Release e o merge já publicou o Pages.
 - Hotfix de produção: sai de `main`, PR para `main`, depois merge de volta em `develop`.
