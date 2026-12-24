@@ -1,5 +1,5 @@
 import { uid, escapeHtml, formatDate, readFileAsText } from "./util.js?v=20261128";
-import { loadStore, saveStore } from "./store.js?v=20261224";
+import { loadStore, saveStore, parseLastChessComSyncAt } from "./store.js?v=20261224b";
 import { getChess } from "./chess.js?v=20261128";
 import {
   normalizeAnchor,
@@ -28,7 +28,7 @@ import { createExplorerPage } from "./explorer.js?v=20261128";
 import { createStudyPage } from "./study.js?v=20261128";
 import { listStudies, replaceStudies } from "./studies.js?v=20261128";
 import { createCompare } from "./compare.js?v=20261219";
-import { createHomePage } from "./home.js?v=20261224";
+import { createHomePage } from "./home.js?v=20261224b";
 import { createNav } from "./nav.js?v=20261128";
 import {
   listArchives,
@@ -51,6 +51,7 @@ const els = {
   myName: document.getElementById("my-name"),
   syncBtn: document.getElementById("btn-sync-chesscom"),
   syncStatus: document.getElementById("sync-status"),
+  lastChessComSync: document.getElementById("last-chesscom-sync"),
   list: document.getElementById("game-list"),
   count: document.getElementById("game-count"),
   workspace: document.getElementById("workspace"),
@@ -97,6 +98,7 @@ let compareMoveCount = store.compareMoveCount || 10; // quantos lances completos
 let compareLockstep = store.compareLockstep !== false; // mover todas juntas
 // Partida mais recente já salva. Importações seguintes só entram se forem mais novas.
 let importAnchor = normalizeAnchor(store.importAnchor);
+let lastChessComSyncAt = parseLastChessComSyncAt(store.lastChessComSyncAt);
 
 // Garante números sequenciais em partidas antigas
 (function ensureNumbers() {
@@ -131,8 +133,29 @@ let lastMove = null;
 els.myName.value = myName;
 
 function persist() {
-  store = { myName, compareMoveCount, compareLockstep, importAnchor, games };
+  store = { myName, compareMoveCount, compareLockstep, importAnchor, lastChessComSyncAt, games };
   saveStore(store);
+}
+
+function formatLastChessComSyncAt(iso) {
+  if (typeof iso !== "string") return "Ainda não sincronizou com o Chess.com";
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return "Ainda não sincronizou com o Chess.com";
+  const day = date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const time = date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", hour12: false });
+  return `${day} ${time}`.replace(/,/g, "");
+}
+
+function paintLastChessComSync() {
+  if (!els.lastChessComSync) return;
+  els.lastChessComSync.textContent = formatLastChessComSyncAt(lastChessComSyncAt);
+}
+
+function markChessComSynced() {
+  lastChessComSyncAt = new Date().toISOString();
+  persist();
+  paintLastChessComSync();
+  if (page === "home") homePage.render();
 }
 
 function unmatchedCount(list = games) {
@@ -843,6 +866,7 @@ async function syncChessCom() {
     const archives = await listArchives(username, signal);
     if (!archives.length) {
       showToast("Esse usuário não tem partidas públicas no Chess.com.");
+      markChessComSynced();
       return;
     }
     const floor = importAnchor && importAnchor.t != null ? importAnchor.t : null;
@@ -851,6 +875,7 @@ async function syncChessCom() {
     );
     if (!months.length) {
       showToast("Nenhuma partida nova no Chess.com.");
+      markChessComSynced();
       return;
     }
 
@@ -876,6 +901,7 @@ async function syncChessCom() {
         (nickNote ? ` ${nickNote}` : ""),
       !!nickNote
     );
+    markChessComSynced();
   } catch (err) {
     if (err?.name === "AbortError") {
       aborted = true;
@@ -1531,6 +1557,7 @@ const nav = createNav();
 const homePage = createHomePage({
   getGames: () => games,
   getMyName: () => myName,
+  getLastChessComSyncAt: () => lastChessComSyncAt,
   myColor,
   outcomeForMe,
   navigate,
@@ -1701,6 +1728,7 @@ els.backupInput.addEventListener("change", async (e) => {
       Number(data.compareMoveCount) > 0 ? Number(data.compareMoveCount) : compareMoveCount;
     if (typeof data.compareLockstep === "boolean") compareLockstep = data.compareLockstep;
     importAnchor = normalizeAnchor(data.importAnchor);
+    lastChessComSyncAt = parseLastChessComSyncAt(data.lastChessComSyncAt);
     if (!importAnchor && games.length) importAnchor = buildImportAnchor();
     if (Array.isArray(data.studies)) replaceStudies(data.studies);
     els.myName.value = myName;
@@ -1710,6 +1738,7 @@ els.backupInput.addEventListener("change", async (e) => {
     invalidateSansCache();
     enrichAllOpenings();
     persist();
+    paintLastChessComSync();
     renderAll();
     showToast(`${games.length} partida(s) restaurada(s).`);
   } catch (err) {
@@ -1720,7 +1749,7 @@ els.backupInput.addEventListener("change", async (e) => {
 
 els.exportBtn.addEventListener("click", () => {
   const blob = new Blob(
-    [JSON.stringify({ myName, compareMoveCount, compareLockstep, importAnchor, games, studies: listStudies() }, null, 2)],
+    [JSON.stringify({ myName, compareMoveCount, compareLockstep, importAnchor, lastChessComSyncAt, games, studies: listStudies() }, null, 2)],
     { type: "application/json" }
   );
   const a = document.createElement("a");
@@ -1975,6 +2004,7 @@ try {
 }
 
 showPage(pageFromHash());
+paintLastChessComSync();
 renderAll();
 
 if (typeof OpeningBook !== "undefined" && OpeningBook.isReady() && games.length) {

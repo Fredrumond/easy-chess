@@ -19,3 +19,6 @@ Thumbs.db
 tmp/
 temp/
 .cache/
+
+# Planos de fatia ficam só na máquina local
+docs/plan-slice/
