@@ -1,0 +1,23 @@
+---
+description: Mensagens de commit no padrão Conventional Commits 1.0.0
+alwaysApply: true
+---
+
+# Conventional Commits
+
+Formato: `<type>[scope opcional][!]: <description>`
+
+Tipos: `feat` `fix` `docs` `style` `refactor` `perf` `test` `build` `ci` `chore` `revert`
+
+- Type em minúsculas. Descrição em português, no imperativo, sem ponto final.
+- Scope opcional: `ui`, `motor`, `repertorio`, `dados`, `pages`.
+- Breaking change: `!` no prefixo e/ou footer `BREAKING CHANGE:`.
+- Um type por commit. Não misturar feat e fix no mesmo commit.
+- Título do PR no mesmo formato. Preferir squash merge em `develop`.
+- Release para `main`: `chore(release): vX.Y.Z` com merge commit.
+
+Exemplos:
+
+- `feat(repertorio): adiciona filtro por abertura`
+- `fix(motor): corrige avaliação após lance ilegal`
+- `docs: descreve o fluxo de branches`

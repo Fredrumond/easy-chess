@@ -18,15 +18,46 @@ GitHub Pages publica **somente** o que está em `main`.
 
 - `main` — produção. Não commitar direto aqui.
 - `develop` — integração. Base de todo o trabalho.
-- `feature/<nome>` — sai de `develop` e abre PR para `develop`.
+- `feat/<nome>`, `fix/<nome>`, `docs/<nome>` — saem de `develop` e abrem PR para `develop`.
+
+Commits e título do PR seguem [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/):
+
+```
+<type>[scope][!]: <description>
+```
+
+Tipos: `feat` `fix` `docs` `style` `refactor` `perf` `test` `build` `ci` `chore` `revert`. Descrição em português, no imperativo.
 
 ```bash
 git checkout develop
 git pull origin develop
-git checkout -b feature/minha-feature
-# ... commits ...
+git checkout -b feat/minha-feature
+# commits: feat(ui): adiciona tema escuro
 git push -u origin HEAD
-gh pr create --base develop
+gh pr create --base develop --title "feat(ui): adiciona tema escuro"
 ```
 
-Para ir ao ar: PR de `develop` para `main`. Correção urgente em produção: `hotfix/<nome>` a partir de `main`, PR para `main` e depois merge de volta em `develop`.
+Preferir squash merge nas features. Correção urgente: `hotfix/<nome>` a partir de `main`, PR para `main` e merge de volta em `develop`.
+
+## Release
+
+Leva `develop` para `main`. O merge em `main` publica o GitHub Pages. A tag cria a GitHub Release.
+
+Versão SemVer: `feat` sobe MINOR, `fix` sobe PATCH, `BREAKING CHANGE` sobe MAJOR.
+
+```bash
+git checkout develop
+git pull origin develop
+gh pr create --base main --head develop --title "chore(release): vX.Y.Z"
+```
+
+Neste PR use **merge commit** (não squash). Depois:
+
+```bash
+git checkout main
+git pull origin main
+git tag -a vX.Y.Z -m "chore(release): vX.Y.Z"
+git push origin vX.Y.Z
+```
+
+O workflow `GitHub Release` gera as notas a partir dos Conventional Commits.
