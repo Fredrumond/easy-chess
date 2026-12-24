@@ -77,7 +77,7 @@ Não inicie `problem-qualify`, `plan`, `plan-slice` nem `adr-simplificado` a men
 
 Trabalho sai de `develop` e volta por PR para `develop`. Nunca faça commit nem push direto em `main`: ela é produção.
 
-Todo PR precisa da aprovação de uma pessoa. O workflow `revisao-pr.yml` comenta cada PR usando este arquivo e a skill `code-review`, mas não aprova. Ele roda com acesso a segredo: nunca faça checkout nem execute código do PR ali.
+Todo PR precisa da aprovação de uma pessoa. O workflow `revisao-pr.yml` comenta PRs para `develop` usando este arquivo e a skill `code-review`, mas não aprova. Ele roda com acesso a segredo: nunca faça checkout nem execute código do PR ali.
 
 Antes de criar branch, commit, PR ou release, leia:
 
