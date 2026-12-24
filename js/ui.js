@@ -9,8 +9,9 @@ export function createFeedback(els) {
     showToast._t = setTimeout(() => els.toast.classList.remove("show"), isError ? 4500 : 2600);
   }
 
-  function showBanner(msg) {
-    locked = true;
+  function showBanner(msg, fatal) {
+    if (locked) return;
+    if (fatal) locked = true;
     els.banner.textContent = msg;
     els.banner.classList.add("show");
   }

@@ -20,7 +20,7 @@ import {
   bindPlayer,
 } from "./game.js?v=20261128";
 import { renderBoard } from "./board.js?v=20261128";
-import { createFeedback } from "./ui.js?v=20261224";
+import { createFeedback } from "./ui.js?v=20261224b";
 import { normUci, toWhite, whiteShare, uciToSan, terminalResult, formatEval } from "./eval.js?v=20261219";
 import { gradeAt, gradeLabel, gradeMark, reportHtml, plyFromChartClick } from "./report.js?v=20261219b";
 import { createStatsPage } from "./stats.js?v=20261128";
@@ -1940,7 +1940,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 if (typeof Chess === "undefined") {
-  showBanner("Erro: vendor/chess.min.js não carregou. Use: python3 -m http.server 8765");
+  showBanner("Erro: vendor/chess.min.js não carregou. Use: python3 -m http.server 8765", true);
   showToast("vendor/chess.min.js não carregou.", true);
 }
 
