@@ -18,15 +18,23 @@ GitHub Pages publica **somente** o que está em `main`.
 
 - `main` — produção. Não commitar direto aqui.
 - `develop` — integração. Base de todo o trabalho.
-- `feature/<nome>` — sai de `develop` e abre PR para `develop`.
+- `feat/<nome>`, `fix/<nome>`, `docs/<nome>` — saem de `develop` e abrem PR para `develop`.
+
+Commits e título do PR seguem [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/):
+
+```
+<type>[scope][!]: <description>
+```
+
+Tipos: `feat` `fix` `docs` `style` `refactor` `perf` `test` `build` `ci` `chore` `revert`. Descrição em português, no imperativo.
 
 ```bash
 git checkout develop
 git pull origin develop
-git checkout -b feature/minha-feature
-# ... commits ...
+git checkout -b feat/minha-feature
+# commits: feat(ui): adiciona tema escuro
 git push -u origin HEAD
-gh pr create --base develop
+gh pr create --base develop --title "feat(ui): adiciona tema escuro"
 ```
 
-Para ir ao ar: PR de `develop` para `main`. Correção urgente em produção: `hotfix/<nome>` a partir de `main`, PR para `main` e depois merge de volta em `develop`.
+Preferir squash merge. Para ir ao ar: PR de `develop` para `main`. Correção urgente: `hotfix/<nome>` a partir de `main`, PR para `main` e merge de volta em `develop`.
