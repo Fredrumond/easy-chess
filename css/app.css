@@ -416,7 +416,8 @@ body[data-page="stats"] #stats-page,
 body[data-page="explorer"] #explorer-page,
 body[data-page="study"] #study-page,
 body[data-page="data"] #data-page,
-body[data-page="about"] #about-page { display: block; }
+body[data-page="about"] #about-page,
+body[data-page="account"] #account-page { display: block; }
 
 .page-wrap {
   width: min(960px, 100%);
@@ -476,6 +477,37 @@ body[data-page="about"] #about-page { display: block; }
 }
 .nick-hint { margin-top: 0.4rem; }
 .nick-hint:empty { display: none; }
+.account-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
+  padding: 0.95rem 1.1rem;
+  max-width: 24rem;
+}
+.account-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.account-form .field { width: 100%; }
+.account-form button { align-self: flex-start; }
+.account-msg {
+  color: var(--danger-ink);
+  font-size: 0.85rem;
+  margin: 0.4rem 0 0;
+}
+.account-help,
+.account-privacy {
+  color: var(--muted);
+  font-size: 0.8rem;
+  max-width: 34rem;
+}
+.account-help a { color: var(--accent); }
+.account-privacy { margin: 1rem 0 0; }
+.account-email { word-break: break-all; }
 @media (max-width: 600px) {
   .panel-row { flex-direction: column; align-items: stretch; }
   .field { width: 100%; }

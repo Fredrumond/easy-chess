@@ -2,7 +2,7 @@
 
 Revisa as suas partidas no navegador: PGN, Chess.com, Stockfish e o explorador da sua base.
 
-Tudo fica no seu browser. Não há conta nem servidor.
+O login com e-mail e senha é opcional: nenhuma tela exige conta. Partidas e estudos continuam neste navegador. O Auth do Supabase é o único servidor desta entrega.
 
 Sirva a pasta com `python3 -m http.server 8765` e abra http://localhost:8765
 

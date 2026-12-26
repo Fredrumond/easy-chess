@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Easy Chess</title>
-  <link rel="stylesheet" href="./css/app.css?v=20261224b" />
+  <link rel="stylesheet" href="./css/app.css?v=20261226b" />
   <script>
     try {
       var theme = localStorage.getItem("easy-chess-theme");
@@ -15,6 +15,7 @@
     }
   </script>
   <script src="./vendor/chess.min.js?v=20261128"></script>
+  <script src="./vendor/supabase.min.js?v=20261226"></script>
   <script src="./data/openings-data.js?v=20261128"></script>
   <script src="./js/openings.js?v=20261128"></script>
   <script src="./js/engine.js?v=20261128"></script>
@@ -62,6 +63,10 @@
         </a>
 
         <p class="nav-section nav-text">Conta</p>
+        <a href="#/conta" data-nav="account" title="Conta">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 19c0-3.3 3.1-6 7-6s7 2.7 7 6"/></svg>
+          <span class="nav-text">Conta</span>
+        </a>
         <a href="#/dados" data-nav="data" title="Dados e backup">
           <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="2.5"/><path d="M4 5.5v13c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-13"/><path d="M4 12c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5"/></svg>
           <span class="nav-text">Dados</span>
@@ -110,7 +115,7 @@
           <div class="panel about-hero">
             <h2>Para que serve</h2>
             <p>O Easy Chess organiza as suas partidas. Você revisa cada lance com o motor e, no explorador, vê o que você jogou em cada posição.</p>
-            <p>Tudo roda no seu navegador: as partidas e as análises do motor ficam salvas aqui, sem conta e sem servidor.</p>
+            <p>Tudo roda no seu navegador: as partidas e as análises do motor ficam salvas aqui. O login é opcional e nenhuma tela exige conta. O Auth do Supabase é o único servidor desta entrega.</p>
           </div>
 
           <h2 class="panel-label">O ciclo</h2>
@@ -162,6 +167,7 @@
             <a class="panel-row" href="#/partidas"><div><h3>Partidas</h3><p>Lista com filtros por linha de lances, cor, resultado, data e abertura. Revisão com motor e comparação entre partidas.</p></div></a>
             <a class="panel-row" href="#/estatisticas"><div><h3>Estatísticas</h3><p>Rating, resultados e desempenho por abertura.</p></div></a>
             <a class="panel-row" href="#/explorador"><div><h3>Explorador</h3><p>A árvore das suas partidas, com o que você jogou em cada posição.</p></div></a>
+            <a class="panel-row" href="#/conta"><div><h3>Conta</h3><p>Login opcional. Partidas e estudos continuam neste navegador.</p></div></a>
             <a class="panel-row" href="#/dados"><div><h3>Dados</h3><p>Seu nick, sincronização com o Chess.com, importação e backup.</p></div></a>
           </div>
 
@@ -288,6 +294,10 @@
         <div class="explorer-wrap" id="study-root"></div>
       </section>
 
+      <section id="account-page" class="page" aria-label="Conta">
+        <div class="page-wrap" id="account-root"></div>
+      </section>
+
       <section id="data-page" class="page" aria-label="Dados e backup">
         <div class="page-wrap">
           <h1 class="page-title">Dados</h1>
@@ -368,6 +378,6 @@
 
   <div class="toast" id="toast" role="status"></div>
 
-  <script type="module" src="./js/app.js?v=20261224d"></script>
+  <script type="module" src="./js/app.js?v=20261226e"></script>
 </body>
 </html>

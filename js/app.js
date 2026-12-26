@@ -30,6 +30,9 @@ import { listStudies, replaceStudies } from "./studies.js?v=20261128";
 import { createCompare } from "./compare.js?v=20261219";
 import { createHomePage } from "./home.js?v=20261224b";
 import { createNav } from "./nav.js?v=20261128";
+import { createAuth } from "./auth.js?v=20261226e";
+import { supabaseUrl, supabasePublishableKey } from "./auth-config.js?v=20261226c";
+import { createAccountPage } from "./account.js?v=20261226e";
 import {
   listArchives,
   listMonthGames,
@@ -74,6 +77,12 @@ const els = {
 };
 
 const { showToast, showBanner, setBanner } = createFeedback(els);
+
+const auth = createAuth({
+  supabaseUrl,
+  supabasePublishableKey,
+  createClient: globalThis.supabase?.createClient,
+});
 
 
 let filters = {
@@ -1554,6 +1563,13 @@ function renderViewer() {
 
 const nav = createNav();
 
+const accountPage = createAccountPage({
+  auth,
+  escapeHtml,
+  showToast,
+});
+void auth.start();
+
 const homePage = createHomePage({
   getGames: () => games,
   getMyName: () => myName,
@@ -1643,6 +1659,7 @@ const PAGES = {
   stats: { path: "estatisticas", title: "Estatísticas" },
   explorer: { path: "explorador", title: "Explorador" },
   study: { path: "estudos", title: "Estudos" },
+  account: { path: "conta", title: "Conta" },
   data: { path: "dados", title: "Dados" },
 };
 const screens = { stats: statsPage, explorer: explorerPage, study: studyPage };
@@ -1662,6 +1679,7 @@ function showPage(next) {
     if (screen.isOpen() !== open) screen.setOpen(open);
   }
   if (next === "home") homePage.render();
+  if (next === "account") accountPage.render();
   nav.setActive(next, PAGES[next].title);
   document.title = `${PAGES[next].title} · Easy Chess`;
   window.scrollTo(0, 0);
@@ -1681,6 +1699,7 @@ function renderAll() {
   if (mode === "compare") comparePage.render();
   else renderViewer();
   if (page === "home") homePage.render();
+  if (page === "account") accountPage.render();
   if (statsPage.isOpen()) statsPage.render();
   if (explorerPage.isOpen()) explorerPage.render();
   nav.setCount(games.length);
