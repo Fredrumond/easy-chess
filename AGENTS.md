@@ -1,6 +1,6 @@
 # Easy Chess
 
-App estático que revisa partidas de xadrez no navegador: PGN, Chess.com, Stockfish, explorador e estudos de repertório. HTML, CSS e módulos ES puros. Não há build, `package.json`, backend nem conta: o que está no repositório é o que vai para o ar.
+App estático que revisa partidas de xadrez no navegador: PGN, Chess.com, Stockfish, explorador e estudos de repertório. HTML, CSS e módulos ES puros. Não há build nem `package.json`. O login com e-mail e senha é opcional e nenhuma tela exige conta. Partidas e estudos continuam no navegador; o Auth do Supabase é o único servidor desta entrega. O que está no repositório é o que vai para o ar.
 
 Responda e escreva em português: interface, comentários, commits e PRs. Identificadores no código ficam em inglês.
 
@@ -10,10 +10,16 @@ Responda e escreva em português: interface, comentários, commits e PRs. Identi
 python3 -m http.server 8765   # abra http://localhost:8765 (file:// não funciona)
 ```
 
-Não há testes automatizados nem linter. Depois de mexer em JS, confira a sintaxe:
+Não há linter. Depois de mexer em JS, confira a sintaxe:
 
 ```bash
 for f in js/*.js; do node --input-type=module --check < "$f" || echo "FALHOU: $f"; done
+```
+
+O cliente de autenticação tem teste automatizado:
+
+```bash
+node --test tests/auth.test.mjs
 ```
 
 Não troque por `node --check arquivo.js`: sem `package.json`, ele aprova módulos com erro de sintaxe.
@@ -24,11 +30,13 @@ Depois abra a tela alterada no navegador, veja se o console está sem erros e, s
 
 - `index.html`: estrutura de todas as telas e scripts globais.
 - `js/app.js`: estado, rotas por hash (`PAGES`), importação e a tela Partidas. Liga os outros módulos.
-- `js/home.js`, `stats.js`, `explorer.js`, `study.js`, `compare.js`: uma tela cada, no formato `createX(deps)`. Recebem o que precisam por `deps` e não importam `app.js`.
+- `js/home.js`, `stats.js`, `explorer.js`, `study.js`, `compare.js`, `account.js`: uma tela cada, no formato `createX(deps)`. Recebem o que precisam por `deps` e não importam `app.js`.
+- `js/auth.js`: cadastro, login, sessão e logout. Recebe URL, chave publicável e `createClient` por `deps`. Não importa `app.js`. Recusa chave secreta.
+- `js/auth-config.js`: URL e chave publicável (`sb_publishable_...`) do Supabase. Nunca a chave secreta (`sb_secret_...`) nem a `service_role`.
 - `js/store.js` e `js/studies.js`: persistência das partidas e dos estudos.
 - `js/repertoire.js`: livro do explorador, montado a partir dos estudos.
 - `js/engine.js` e `js/openings.js`: scripts clássicos, não módulos. Expõem `StockfishClient` e `OpeningBook` em `window`.
-- `vendor/`: bibliotecas de terceiros. Não editar.
+- `vendor/`: bibliotecas de terceiros (`chess.min.js`, Stockfish, `@supabase/supabase-js`). Não editar.
 
 Código novo de tela vai no módulo dela. `app.js` já é grande: não o use como destino padrão.
 
@@ -41,7 +49,7 @@ Código novo de tela vai no módulo dela. `app.js` já é grande: não o use com
 
 O mesmo módulo com duas versões é carregado duas vezes. Em `studies.js`, que guarda estado, isso cria duas cópias dos dados.
 
-**Dados do usuário.** Só existem no `localStorage` dele, sem cópia em servidor. Chaves: `easy_chess_store_v2`, `easy_chess_studies_v1`, `easy-chess-theme` e `easy-chess-nav-collapsed`.
+**Dados do usuário.** Partidas e estudos só existem no `localStorage` dele, sem cópia em servidor. Chaves: `easy_chess_store_v2`, `easy_chess_studies_v1`, `easy-chess-theme` e `easy-chess-nav-collapsed`. A sessão do Auth fica no armazenamento do próprio cliente Supabase, **fora** dessas chaves e do JSON de backup. Não grave a sessão em `easy_chess_store_v2`. Não imprima e-mail nem senha no `console`.
 
 - Não renomeie chaves nem mude o formato salvo sem migrar os dados antigos.
 - Campo novo precisa de valor padrão na leitura e deve entrar na exportação e na restauração do backup, em `app.js`.
@@ -59,7 +67,7 @@ O mesmo módulo com duas versões é carregado duas vezes. Em `studies.js`, que 
 ## Limites
 
 - Não adicione framework, bundler, dependência ou serviço externo sem o usuário pedir.
-- O repositório é público e o Pages publica a pasta inteira: nada de segredos ou dados pessoais.
+- O repositório é público e o Pages publica a pasta inteira: nada de segredos ou dados pessoais. A chave publicável do Supabase pode ir no repo; `sb_secret_` e `service_role` são proibidas.
 - O projeto é GPL-3.0. Código de terceiros precisa ter licença compatível.
 - Preserve alterações locais que não são suas. Commit, push, PR, merge e tag só quando o usuário pedir.
 
