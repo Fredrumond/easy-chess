@@ -106,6 +106,20 @@ describe("signUp e signIn com cliente mockado", () => {
     });
     const result = await auth.signUp({ email: EMAIL, password: PASSWORD });
     assert.equal(result.ok, true);
+    assert.equal(result.session, null);
+    assert.equal(auth.getSession(), null);
+    assertNoSecret(result);
+  });
+
+  it("e-mail não confirmado devolve mensagem em português", async () => {
+    const auth = configured({
+      async signInWithPassword() {
+        return { data: { session: null }, error: { code: "email_not_confirmed", message: "Email not confirmed" } };
+      },
+    });
+    const result = await auth.signIn({ email: EMAIL, password: PASSWORD });
+    assert.equal(result.ok, false);
+    assert.equal(result.message, AUTH_MESSAGES.emailNotConfirmed);
     assert.equal(auth.getSession(), null);
     assertNoSecret(result);
   });
@@ -285,6 +299,8 @@ describe("mapAuthError", () => {
     assert.equal(mapAuthError({ message: "Unable to validate email address: invalid format" }), AUTH_MESSAGES.invalidEmail);
     assert.equal(mapAuthError({ code: "user_already_exists" }), AUTH_MESSAGES.emailTaken);
     assert.equal(mapAuthError({ message: "User already registered" }), AUTH_MESSAGES.emailTaken);
+    assert.equal(mapAuthError({ code: "email_not_confirmed" }), AUTH_MESSAGES.emailNotConfirmed);
+    assert.equal(mapAuthError({ message: "Email not confirmed" }), AUTH_MESSAGES.emailNotConfirmed);
     assert.equal(mapAuthError(new TypeError("Failed to fetch")), AUTH_MESSAGES.connection);
     assert.equal(mapAuthError({ code: "something_else", message: PASSWORD }), AUTH_MESSAGES.generic);
     assert.equal(mapAuthError({ code: "something_else", message: PASSWORD }).includes(PASSWORD), false);

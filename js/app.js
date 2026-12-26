@@ -30,9 +30,9 @@ import { listStudies, replaceStudies } from "./studies.js?v=20261128";
 import { createCompare } from "./compare.js?v=20261219";
 import { createHomePage } from "./home.js?v=20261224b";
 import { createNav } from "./nav.js?v=20261128";
-import { createAuth } from "./auth.js?v=20261226d";
+import { createAuth } from "./auth.js?v=20261226e";
 import { supabaseUrl, supabasePublishableKey } from "./auth-config.js?v=20261226c";
-import { createAccountPage } from "./account.js?v=20261226d";
+import { createAccountPage } from "./account.js?v=20261226e";
 import {
   listArchives,
   listMonthGames,

@@ -5,6 +5,7 @@ export const AUTH_MESSAGES = {
   invalidEmail: "Informe um e-mail válido.",
   weakPassword: "A senha é fraca demais. Use uma senha mais forte.",
   emailTaken: "Este e-mail já está cadastrado.",
+  emailNotConfirmed: "Confirme o e-mail desta conta antes de entrar.",
   generic: "Não foi possível concluir. Tente de novo.",
 };
 
@@ -60,6 +61,9 @@ export function mapAuthError(error) {
 
   if (code === "invalid_credentials" || code === "invalid_login_credentials" || /invalid login credentials/i.test(message)) {
     return AUTH_MESSAGES.invalidCredentials;
+  }
+  if (code === "email_not_confirmed" || /email not confirmed/i.test(message)) {
+    return AUTH_MESSAGES.emailNotConfirmed;
   }
   if (code === "weak_password" || /password should be at least|weak password|password is known to be weak/i.test(message)) {
     return AUTH_MESSAGES.weakPassword;

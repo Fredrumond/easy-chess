@@ -1,6 +1,6 @@
 export const ACCOUNT_CONTACT = {
-  label: "e-mail fredrumond@gmail.com",
-  href: "mailto:fredrumond@gmail.com",
+  label: "issues do GitHub",
+  href: "https://github.com/Fredrumond/easy-chess/issues/new",
 };
 
 const PRIVACY_TEXT =
@@ -10,6 +10,9 @@ const EMPTY_FIELDS = "Preencha e-mail e senha.";
 const INVALID_EMAIL = "Informe um e-mail válido.";
 const WEAK_PASSWORD = "A senha é fraca demais. Use uma senha mais forte.";
 const UNAVAILABLE = "O serviço de contas está indisponível.";
+const CREATED_WITHOUT_SESSION =
+  "A conta foi criada, mas você não entrou. Confirme o e-mail se o serviço pedir, e tente entrar.";
+const GENERIC = "Não foi possível concluir. Tente de novo.";
 const MIN_PASSWORD = 8;
 
 function looksLikeEmail(value) {
@@ -24,7 +27,7 @@ export function createAccountPage(deps) {
   let lastEmail = "";
 
   function contactLink() {
-    return `<a href="${escapeHtml(ACCOUNT_CONTACT.href)}">${escapeHtml(ACCOUNT_CONTACT.label)}</a>`;
+    return `<a href="${escapeHtml(ACCOUNT_CONTACT.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(ACCOUNT_CONTACT.label)}</a>`;
   }
 
   function helpHtml() {
@@ -33,13 +36,13 @@ export function createAccountPage(deps) {
         <div class="panel-row">
           <div>
             <h3>Esqueci a senha</h3>
-            <p class="account-help">Não enviamos e-mail de recuperação nesta versão. Peça uma nova senha pelo ${contactLink()}.</p>
+            <p class="account-help">Não enviamos e-mail de recuperação nesta versão. Peça uma nova senha em ${contactLink()}.</p>
           </div>
         </div>
         <div class="panel-row">
           <div>
             <h3>Excluir conta</h3>
-            <p class="account-help">Para apagar a conta, peça pelo ${contactLink()}.</p>
+            <p class="account-help">Para apagar a conta, peça em ${contactLink()}.</p>
           </div>
         </div>
       </div>
@@ -148,9 +151,17 @@ export function createAccountPage(deps) {
     render();
     const result = kind === "sign-up" ? await auth.signUp({ email, password }) : await auth.signIn({ email, password });
     busy = false;
-    message = result.ok ? "" : result.message;
-    if (result.ok && typeof showToast === "function") {
-      showToast(kind === "sign-up" ? "Conta criada." : "Você entrou.");
+    if (result.ok && result.session) {
+      message = "";
+      if (typeof showToast === "function") {
+        showToast(kind === "sign-up" ? "Conta criada." : "Você entrou.");
+      }
+    } else if (result.ok && kind === "sign-up") {
+      message = CREATED_WITHOUT_SESSION;
+    } else if (result.ok) {
+      message = GENERIC;
+    } else {
+      message = result.message;
     }
     render();
   }
