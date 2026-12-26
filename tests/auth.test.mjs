@@ -98,6 +98,18 @@ describe("signUp e signIn com cliente mockado", () => {
     assertNoSecret(result);
   });
 
+  it("cadastro com usuário e sem sessão não cria sessão fantasma", async () => {
+    const auth = configured({
+      async signUp({ email }) {
+        return { data: { user: { email }, session: null }, error: null };
+      },
+    });
+    const result = await auth.signUp({ email: EMAIL, password: PASSWORD });
+    assert.equal(result.ok, true);
+    assert.equal(auth.getSession(), null);
+    assertNoSecret(result);
+  });
+
   it("senha fraca devolve mensagem em português", async () => {
     const auth = configured({
       async signUp() {

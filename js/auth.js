@@ -90,7 +90,7 @@ function sessionFrom(raw) {
 }
 
 function sessionFromData(data) {
-  return sessionFrom(data?.session) || sessionFrom(data?.user ? { user: data.user } : null);
+  return sessionFrom(data?.session);
 }
 
 function fail(message) {

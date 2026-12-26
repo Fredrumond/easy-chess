@@ -1,6 +1,6 @@
 export const ACCOUNT_CONTACT = {
-  label: "canal de contato (a definir)",
-  href: "#",
+  label: "e-mail fredrumond@gmail.com",
+  href: "mailto:fredrumond@gmail.com",
 };
 
 const PRIVACY_TEXT =
@@ -93,7 +93,7 @@ export function createAccountPage(deps) {
         </label>
         <label>
           Senha
-          <input class="field" type="password" name="password" autocomplete="current-password" minlength="${MIN_PASSWORD}" ${disabled} />
+          <input class="field" type="password" name="password" autocomplete="current-password" ${disabled} />
         </label>
         <button type="submit" class="primary" ${disabled}>Entrar</button>
       </form>
@@ -128,16 +128,16 @@ export function createAccountPage(deps) {
     root.innerHTML = session ? signedInHtml(session) : visitorHtml();
   }
 
-  function validateLocal(email, password) {
+  function validateLocal(email, password, kind) {
     if (!email || !password) return EMPTY_FIELDS;
     if (!looksLikeEmail(email)) return INVALID_EMAIL;
-    if (password.length < MIN_PASSWORD) return WEAK_PASSWORD;
+    if (kind === "sign-up" && password.length < MIN_PASSWORD) return WEAK_PASSWORD;
     return "";
   }
 
   async function submit(kind, email, password) {
     lastEmail = email;
-    const local = validateLocal(email, password);
+    const local = validateLocal(email, password, kind);
     if (local) {
       message = local;
       render();
