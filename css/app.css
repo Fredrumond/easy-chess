@@ -1006,6 +1006,46 @@ button.danger { color: var(--danger-ink); border-color: var(--danger-border); }
   align-items: stretch;
 }
 .game-report:empty { display: none; }
+
+.coach-panel {
+  width: min(100%, 760px);
+}
+.coach-panel:empty { display: none; }
+.coach-box {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.85rem 1rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.coach-box h3 {
+  font-size: 1rem;
+  font-weight: 650;
+  margin: 0;
+}
+.coach-box h4 {
+  font-size: 0.86rem;
+  font-weight: 650;
+  margin: 0 0 0.25rem;
+}
+.coach-box p { margin: 0; font-size: 0.88rem; line-height: 1.45; }
+.coach-disclaimer {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.coach-muted { color: var(--muted); font-size: 0.88rem; }
+.coach-section { display: flex; flex-direction: column; gap: 0.25rem; }
+.coach-box ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+@media (max-width: 720px) {
+  .coach-panel { width: min(100%, 492px); }
+}
 .rep-summary {
   flex: 0 0 300px;
   background: var(--panel);

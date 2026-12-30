@@ -36,10 +36,15 @@ describe("textos da conta e do Como funciona", () => {
     assert.match(PRIVACY_TEXT, /PGN/);
     assert.match(PRIVACY_TEXT, /nomes de outras pessoas/);
     assert.match(PRIVACY_TEXT, /análises do motor/i);
+    assert.match(PRIVACY_TEXT, /análise do treinador/i);
+    assert.match(PRIVACY_TEXT, /inteligência artificial/i);
+    assert.match(PRIVACY_TEXT, /sem os nomes/i);
     assert.match(PRIVACY_TEXT, /nick/i);
     assert.match(PRIVACY_TEXT, /estudos/i);
     assert.match(PRIVACY_TEXT, /canal de contato/i);
     assert.doesNotMatch(PRIVACY_TEXT, /continuam neste navegador/i);
+    assert.doesNotMatch(PRIVACY_TEXT, /partida inteira/i);
+    assert.doesNotMatch(PRIVACY_TEXT, /com os nomes vai/i);
   });
 
   it("visitante explica que ver partidas e estudos exige entrar", () => {
@@ -86,6 +91,9 @@ describe("index.html sem backup JSON e sem apagar lista", () => {
     assert.doesNotMatch(html, /Nesta versão entram as sincronizadas com o Chess\.com/);
     assert.doesNotMatch(html, /Login opcional/);
     assert.doesNotMatch(html, /Estudos e Como funciona continuam abertos/);
+    assert.match(html, /treinador/i);
+    assert.match(html, /inteligência artificial/);
+    assert.doesNotMatch(html, /aberto a todas as contas/);
   });
 
   it("não contém botão nem zona de apagar partidas", () => {
@@ -130,6 +138,8 @@ describe("README alinhado à conta", () => {
     assert.match(readme, /PGN/);
     assert.match(readme, /Tema e menu recolhido/);
     assert.match(readme, /sessão do login fica no navegador/i);
+    assert.match(readme, /treinador/i);
+    assert.match(readme, /não está aberta a todas as contas/);
   });
 });
 

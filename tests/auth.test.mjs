@@ -250,6 +250,29 @@ describe("subscribe e start", () => {
     assert.equal(seen[1]?.email, EMAIL);
   });
 
+  it("getAccessToken lê o JWT do cliente e a sessão pública não leva token", async () => {
+    const TOKEN = "jwt-access-test";
+    const auth = configured({
+      async getSession() {
+        return {
+          data: {
+            session: {
+              access_token: TOKEN,
+              user: { email: EMAIL, id: USER_ID },
+            },
+          },
+          error: null,
+        };
+      },
+    });
+    await auth.start();
+    assert.equal(auth.getSession()?.email, EMAIL);
+    assert.equal(auth.getSession()?.userId, USER_ID);
+    assert.equal(Object.hasOwn(auth.getSession(), "access_token"), false);
+    assert.equal(Object.hasOwn(auth.getSession(), "token"), false);
+    assert.equal(await auth.getAccessToken(), TOKEN);
+  });
+
   it("TOKEN_REFRESHED da mesma conta não notifica de novo", async () => {
     let onChange = null;
     const auth = configured({

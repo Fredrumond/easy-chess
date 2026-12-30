@@ -2,7 +2,7 @@
 
 Revisa as suas partidas no navegador: PGN, Chess.com, Stockfish e o explorador da sua base.
 
-Ver partidas e estudos exige conta conectada. Como funciona continua aberto sem login. Toda partida importada fica na conta, inclusive o PGN. Análises, estudos, nick e preferências ficam na conta. Tema e menu recolhido ficam neste aparelho. A sessão do login fica no navegador.
+Ver partidas e estudos exige conta conectada. Como funciona continua aberto sem login. Toda partida importada fica na conta, inclusive o PGN. Análises do motor, estudos, nick e preferências ficam na conta. A análise escrita do treinador é a pedido, gerada por IA, e nesta versão não está aberta a todas as contas. Tema e menu recolhido ficam neste aparelho. A sessão do login fica no navegador.
 
 Sirva a pasta com `python3 -m http.server 8765` e abra http://localhost:8765
 

@@ -161,6 +161,17 @@ export function createAuth(deps = {}) {
     return session;
   }
 
+  async function getAccessToken() {
+    if (!isConfigured()) return "";
+    try {
+      const result = await client.auth.getSession();
+      const token = result?.data?.session?.access_token;
+      return typeof token === "string" ? token.trim() : "";
+    } catch {
+      return "";
+    }
+  }
+
   function subscribe(listener) {
     if (typeof listener !== "function") return () => {};
     listeners.add(listener);
@@ -232,6 +243,7 @@ export function createAuth(deps = {}) {
     isConfigured,
     getClient,
     getSession,
+    getAccessToken,
     signUp,
     signIn,
     signOut,

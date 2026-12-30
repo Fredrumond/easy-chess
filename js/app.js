@@ -25,9 +25,13 @@ import { createStudyPage } from "./study.js?v=20261230b";
 import { createCompare } from "./compare.js?v=20261219";
 import { createHomePage } from "./home.js?v=20261230d";
 import { createNav } from "./nav.js?v=20261128";
-import { createAuth } from "./auth.js?v=20261230";
+import { createAuth } from "./auth.js?v=20261230b";
 import { supabaseUrl, supabasePublishableKey } from "./auth-config.js?v=20261226c";
-import { createAccountPage } from "./account.js?v=20261230b";
+import { createAccountPage } from "./account.js?v=20261230c";
+import { createCloudCoach } from "./cloud-coach.js?v=20261230";
+import { coachApiUrl } from "./coach-config.js?v=20261230";
+import { createCoach, isGameEngineComplete, COACH_MESSAGES } from "./coach.js?v=20261230";
+import { createCoachPanel } from "./coach-panel.js?v=20261230";
 import { createAccountSession, gamesGateHtml, persistGameAnalysis } from "./account-session.js?v=20261230f";
 import {
   createCloudGames,
@@ -96,6 +100,21 @@ const accountSession = createAccountSession({
 });
 const cloudStudies = createCloudStudies({
   getClient: () => auth.getClient(),
+});
+const cloudCoach = createCloudCoach({
+  getClient: () => auth.getClient(),
+});
+const coach = createCoach({
+  apiUrl: coachApiUrl,
+  getCoachAnalysis: (fingerprint) => cloudCoach.getCoachAnalysis(fingerprint),
+  getAccessToken: () => auth.getAccessToken(),
+});
+const coachPanel = createCoachPanel({
+  coach,
+  apiUrl: coachApiUrl,
+  escapeHtml,
+  isEngineComplete: isGameEngineComplete,
+  messages: COACH_MESSAGES,
 });
 const accountStudies = createAccountStudies({
   listStudies: () => cloudStudies.listStudies(),
@@ -1293,6 +1312,7 @@ function previewEngine() {
   const row = game.engine && game.engine[plyIndex];
   paintEval(row || null, myOrientation(game));
   paintEnginePanel(game, plyIndex);
+  coachPanel.sync(game, positions.length);
 }
 
 function summarizeMove(ply, cur, prev) {
@@ -1548,6 +1568,7 @@ function renderViewer() {
         </div>
       </div>
       <div class="game-report" id="game-report"></div>
+      <div class="coach-panel" id="coach-panel"></div>
     </div>`;
 
   document.getElementById("engine-panel").addEventListener("click", (e) => {
@@ -1581,6 +1602,7 @@ function renderViewer() {
   }
 
   goToPly(Math.min(plyIndex, positions.length - 1));
+  void coachPanel.mount(document.getElementById("coach-panel"), game, positions.length);
 }
 
 
