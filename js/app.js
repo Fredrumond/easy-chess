@@ -907,6 +907,11 @@ async function pushAccountGames() {
   persist();
 }
 
+async function finishSuccessfulChessComSync() {
+  markChessComSynced();
+  await pushAccountGames();
+}
+
 function finishSyncImport() {
   invalidateSansCache();
   refreshOpeningFilterOptions();
@@ -961,7 +966,7 @@ async function syncChessCom() {
     const archives = await listArchives(username, signal);
     if (!archives.length) {
       showToast("Esse usuário não tem partidas públicas no Chess.com.");
-      markChessComSynced();
+      await finishSuccessfulChessComSync();
       return;
     }
     const floor = importAnchor && importAnchor.t != null ? importAnchor.t : null;
@@ -970,7 +975,7 @@ async function syncChessCom() {
     );
     if (!months.length) {
       showToast("Nenhuma partida nova no Chess.com.");
-      markChessComSynced();
+      await finishSuccessfulChessComSync();
       return;
     }
 
@@ -996,8 +1001,7 @@ async function syncChessCom() {
         (nickNote ? ` ${nickNote}` : ""),
       !!nickNote
     );
-    markChessComSynced();
-    await pushAccountGames();
+    await finishSuccessfulChessComSync();
   } catch (err) {
     if (err?.name === "AbortError") {
       aborted = true;
