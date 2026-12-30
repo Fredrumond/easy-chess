@@ -1,6 +1,6 @@
 # Easy Chess
 
-App estático que revisa partidas de xadrez no navegador: PGN, Chess.com, Stockfish, explorador e estudos de repertório. HTML, CSS e módulos ES puros. Não há bundler nem `package.json`. Ver, importar e sincronizar partidas exige conta conectada. Estudos exigem conta. Como funciona continua aberto sem login. As partidas, análises, orientação, nick, última sincronização, preferências da comparação e estudos vêm da conta. A lista de trabalho é só o que veio do banco, em memória. O Auth e as tabelas da conta no Supabase são o servidor desta entrega. Para o ar vai só o que `scripts/stage-site.sh` copia para `public/` (app, `LICENSE` e `_headers`). Docs, testes, migrations e workflows ficam de fora.
+App estático que revisa partidas de xadrez no navegador: PGN, Chess.com, Stockfish, explorador e estudos de repertório. HTML, CSS e módulos ES puros. Não há bundler nem `package.json`. Ver, importar e sincronizar partidas exige conta conectada. Estudos exigem conta. Como funciona continua aberto sem login. As partidas, análises, orientação, nick, última sincronização, preferências da comparação e estudos vêm da conta. A lista de trabalho é só o que veio do banco, em memória. O Auth e as tabelas da conta no Supabase são o servidor das partidas, prefs e estudos. A análise do treinador passa por um segundo serviço Node em `server/` (Railway, container), que não entra em `public/`. Para o ar do site vai só o que `scripts/stage-site.sh` copia para `public/` (app, `LICENSE` e `_headers`). Docs, testes, migrations, `server/` e workflows ficam de fora do Website.
 
 Responda e escreva em português: interface, comentários, commits e PRs. Identificadores no código ficam em inglês.
 
@@ -13,13 +13,13 @@ python3 -m http.server 8765   # pasta do repositório, não public/; abra http:/
 Não há linter. Depois de mexer em JS, confira a sintaxe:
 
 ```bash
-for f in js/*.js; do node --input-type=module --check < "$f" || echo "FALHOU: $f"; done
+for f in js/*.js server/*.js; do node --input-type=module --check < "$f" || echo "FALHOU: $f"; done
 ```
 
 O cliente de autenticação, o da sessão de partidas e o das partidas da conta têm testes automatizados:
 
 ```bash
-node --test tests/auth.test.mjs tests/cloud-games.test.mjs tests/cloud-prefs.test.mjs tests/cloud-studies.test.mjs tests/cloud-coach.test.mjs tests/store.test.mjs tests/account-session.test.mjs tests/studies.test.mjs tests/account-studies.test.mjs tests/account-copy.test.mjs
+node --test tests/auth.test.mjs tests/cloud-games.test.mjs tests/cloud-prefs.test.mjs tests/cloud-studies.test.mjs tests/cloud-coach.test.mjs tests/coach-server.test.mjs tests/store.test.mjs tests/account-session.test.mjs tests/studies.test.mjs tests/account-studies.test.mjs tests/account-copy.test.mjs
 ```
 
 Não troque por `node --check arquivo.js`: sem `package.json`, ele aprova módulos com erro de sintaxe.
@@ -36,7 +36,8 @@ Depois abra a tela alterada no navegador, veja se o console está sem erros e, s
 - `js/cloud-games.js`: listagem e upsert das partidas da conta (`createCloudGames({ getClient })`). Não importa `app.js`. Tabela `account_games` no Supabase, com RLS por `auth.uid()`, `source` da origem, `engine`, `orientation` e `account_number` (número estável por conta, trigger de INSERT). Sem DELETE nesta entrega. Qualquer origem importável (Chess.com e arquivo PGN) sobe com fingerprint + PGN; o upsert de importação **não** envia análise, orientação nem número. `saveGameAnalysis` atualiza só análise e orientação. A partida só conta como salva depois do upsert. Duplicata = fingerprint já presente na conta.
 - `js/cloud-prefs.js`: `createCloudPrefs({ getClient })` — nick, última sincronização Chess.com e preferências da comparação em `account_prefs`. Não importa `app.js`.
 - `js/cloud-studies.js`: `createCloudStudies({ getClient })` — listar, gravar e excluir estudos em `account_studies` (DELETE só nesta tabela). Não importa `app.js`.
-- `js/cloud-coach.js`: `createCloudCoach({ getClient })` — `getCoachAnalysis` e `insertCoachAnalysis` em `account_coach_analyses` (uma linha por `(user_id, fingerprint)`, RLS SELECT/INSERT do dono, sem UPDATE/DELETE). Não importa `app.js`. Nenhuma tela lê ou grava esta tabela nesta entrega.
+- `js/cloud-coach.js`: `createCloudCoach({ getClient })` — `getCoachAnalysis` e `insertCoachAnalysis` em `account_coach_analyses` (uma linha por `(user_id, fingerprint)`, RLS SELECT/INSERT do dono, sem UPDATE/DELETE). Não importa `app.js`.
+- `server/`: API do treinador (`node server/index.js`). `GET /health`, `POST /coach/analyze` (JWT + fingerprint). Allowlist `COACH_ALLOWED_USER_IDS`, chave `OPENROUTER_API_KEY` só no ambiente do serviço — não é a chave da revisão de PRs. CORS pelas origens em `COACH_CORS_ORIGINS`. Não entra em `public/`. Nenhuma tela do app chama este serviço nesta entrega.
 - `js/account-studies.js`: sessão de estudos da página. `createAccountStudies(deps)` busca com `listStudies`, grava com `upsertStudy` / `deleteStudy` e esvazia a memória ao sair. Status: `signed-out` | `loading` | `error` | `empty` | `ready`. Não importa `app.js`.
 - `js/account-session.js`: lista de trabalho da página. `createAccountSession(deps)` busca partidas com `listGames` (já com análise, orientação e número) e prefs com `getPrefs`, e esvazia jogos e prefs ao sair. Status: `signed-out` | `loading` | `error` | `empty` | `ready`. Não importa `app.js`. A lista de trabalho é só o que veio do banco, em memória. Não anexa análises do `localStorage`.
 - `js/store.js` e `js/studies.js`: `loadStore` não devolve nick, análises, âncora, carimbo nem compare como fonte de trabalho. `saveStore` não escreve esses campos e não apaga chaves residuais. `studies.js` guarda a cópia de trabalho em memória (`replaceStudies` / mutações); não lê nem grava `easy_chess_studies_v1`. Funções puras (`clean`, `addMove`, `cutAt`, `promote`, `notesAt`, …) permanecem.
@@ -56,7 +57,7 @@ Código novo de tela vai no módulo dela. `app.js` já é grande: não o use com
 
 O mesmo módulo com duas versões é carregado duas vezes. Em `studies.js`, que guarda estado, isso cria duas cópias dos dados.
 
-**Dados do usuário.** Com a conta conectada, partidas, análises, orientação, número estável, nick, última sincronização Chess.com, preferências da comparação e estudos vêm de `account_games` / `account_prefs` / `account_studies`. A análise do treinador, quando existir, fica em `account_coach_analyses`. A lista de partidas **não** vai em `easy_chess_store_v2` como lista de trabalho; JSON residual (`games`, `myName`, `gameAnalyses`, âncora, carimbo, compare) e `easy_chess_studies_v1` permanecem intactos e sem uso. `importAnchor` não entra no fluxo; duplicata = fingerprint na conta. Chaves locais: `easy_chess_store_v2`, `easy_chess_studies_v1`, `easy-chess-theme` e `easy-chess-nav-collapsed`. Tema e menu recolhido continuam no aparelho. A sessão do Auth fica no armazenamento do próprio cliente Supabase, **fora** dessas chaves. Não grave a sessão em `easy_chess_store_v2`. Não imprima e-mail, senha, nick, notas, conteúdo das partidas nem a análise do treinador no `console`.
+**Dados do usuário.** Com a conta conectada, partidas, análises, orientação, número estável, nick, última sincronização Chess.com, preferências da comparação e estudos vêm de `account_games` / `account_prefs` / `account_studies`. A análise do treinador, quando existir, fica em `account_coach_analyses`. A lista de partidas **não** vai em `easy_chess_store_v2` como lista de trabalho; JSON residual (`games`, `myName`, `gameAnalyses`, âncora, carimbo, compare) e `easy_chess_studies_v1` permanecem intactos e sem uso. `importAnchor` não entra no fluxo; duplicata = fingerprint na conta. Chaves locais: `easy_chess_store_v2`, `easy_chess_studies_v1`, `easy-chess-theme` e `easy-chess-nav-collapsed`. Tema e menu recolhido continuam no aparelho. A sessão do Auth fica no armazenamento do próprio cliente Supabase, **fora** dessas chaves. Não grave a sessão em `easy_chess_store_v2`. Não imprima e-mail, senha, nick, notas, conteúdo das partidas nem a análise do treinador no `console`. No serviço do treinador, logue só status, `reused`, modelo, duração e classe de erro.
 
 - Não renomeie chaves nem mude o formato salvo sem migrar os dados antigos.
 - Campo novo precisa de valor padrão na leitura. Não há backup JSON no app.
@@ -74,7 +75,7 @@ O mesmo módulo com duas versões é carregado duas vezes. Em `studies.js`, que 
 ## Limites
 
 - Não adicione framework, bundler, dependência ou serviço externo sem o usuário pedir.
-- O repositório é público. Nada de segredos ou dados pessoais: a chave publicável do Supabase pode ir no repo; `sb_secret_` e `service_role` são proibidas. Não publique `docs/`, `supabase/`, `tests/` nem `.github/` no site.
+- O repositório é público. Nada de segredos ou dados pessoais: a chave publicável do Supabase pode ir no repo; `sb_secret_`, `service_role` e a chave da OpenRouter do treinador são proibidas. Não publique `docs/`, `supabase/`, `tests/`, `server/` nem `.github/` no site.
 - O projeto é GPL-3.0. Código de terceiros precisa ter licença compatível.
 - Preserve alterações locais que não são suas. Commit, push, PR, merge e tag só quando o usuário pedir.
 

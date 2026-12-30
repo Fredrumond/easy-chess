@@ -29,7 +29,24 @@ O que sobe é só o conteúdo de `public/`, montado por `scripts/stage-site.sh`:
 
 Se tiver domínio próprio, acrescente em Networking e lance já nele.
 
-Para conferir o pacote localmente: `sh scripts/stage-site.sh` e sirva `public/` com `python3 -m http.server 8765`. No dia a dia continue servindo a pasta do repositório, não `public/`.
+Para conferir o pacote localmente: `sh scripts/stage-site.sh` e sirva `public/` com `python3 -m http.server 8765`. No dia a dia continue servindo a pasta do repositório, não `public/`. `server/` não entra nesse pacote.
+
+### API do treinador (segundo serviço)
+
+Container Node no mesmo projeto Railway, outro serviço, a partir do mesmo repositório. Não é Website estático.
+
+1. Crie um serviço **com start command** `node server/index.js` (não use o output `public/`).
+2. Variáveis (nomes em `server/.env.example`; sem colar segredos no repositório):
+   - `PORT` — o Railway preenche
+   - `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` — as mesmas do site (chave publicável, nunca `sb_secret_` / `service_role`)
+   - `COACH_ALLOWED_USER_IDS` — UUID da conta, separados por vírgula
+   - `COACH_CORS_ORIGINS` — `http://localhost:8765` e a URL do site
+   - `OPENROUTER_API_KEY` — chave **só** deste serviço, com teto de crédito no painel da OpenRouter; não reutilize o segredo `OPENROUTER_API_KEY` da revisão de PRs no GitHub Actions
+   - `OPENROUTER_MODEL` — opcional; padrão `deepseek/deepseek-v4.1-flash-1214`
+3. A espera do `POST /coach/analyze` pode ser de minutos. Confira `GET /health`.
+4. Local: `node server/index.js` (porta 8787 se `PORT` estiver vazio).
+
+O Website não depende deste container: se a API cair, o restante do app continua.
 
 ## Fluxo de branches
 
