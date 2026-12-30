@@ -10,11 +10,9 @@ Entre na conta, informe o nick como no PGN em Dados e sincronize o Chess.com, ou
 
 O motor é Stockfish 19 lite. Este projeto é GNU GPL-3.0 — veja `LICENSE`.
 
-Site atual: https://fredrumond.github.io/easy-chess/
-
 ## Publicar
 
-Produção alvo: [Railway Website](https://docs.railway.com/websites) a partir de `main`. Site estático, sem container. Até o corte, o GitHub Pages continua no ar.
+Produção: [Railway Website](https://docs.railway.com/websites) a partir de `main`. Site estático, sem container.
 
 O que sobe é só o conteúdo de `public/`, montado por `scripts/stage-site.sh`: `index.html`, `css/`, `js/`, `data/`, `vendor/`, `LICENSE` e `_headers`. Docs, testes, migrations e workflows ficam de fora.
 
@@ -28,7 +26,6 @@ O que sobe é só o conteúdo de `public/`, montado por `scripts/stage-site.sh`:
    - **Website type:** Static site
    - Sem start command (senão vira container e deixa de ser grátis)
 4. Depois do primeiro deploy, acrescente a URL em *Site URL* e *Redirect URLs* no Auth do Supabase.
-5. Desligue o GitHub Pages nas configurações do repositório.
 
 Se tiver domínio próprio, acrescente em Networking e lance já nele.
 
@@ -36,7 +33,7 @@ Para conferir o pacote localmente: `sh scripts/stage-site.sh` e sirva `public/` 
 
 ## Fluxo de branches
 
-O Railway (e, até o corte, o GitHub Pages) publica **somente** o que está em `main`.
+O Railway publica **somente** o que está em `main`.
 
 - `main` — produção. Não commitar direto aqui.
 - `develop` — integração. Base de todo o trabalho.

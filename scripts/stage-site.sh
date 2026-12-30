@@ -11,7 +11,6 @@ mkdir -p "$out"
 cp "$root/index.html" "$out/index.html"
 cp "$root/LICENSE" "$out/LICENSE"
 cp "$root/_headers" "$out/_headers"
-cp "$root/.nojekyll" "$out/.nojekyll"
 
 for dir in css js data vendor; do
   cp -R "$root/$dir" "$out/$dir"

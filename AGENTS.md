@@ -59,7 +59,7 @@ O mesmo módulo com duas versões é carregado duas vezes. Em `studies.js`, que 
 
 **HTML montado em string.** Nomes, eventos, aberturas e notas vêm de PGN, API ou do usuário. Passe todos por `escapeHtml` antes de `innerHTML`.
 
-**Caminhos relativos.** O site pode rodar na raiz (Railway) ou num subcaminho (`/easy-chess/` no Pages). Use `./js/...`, nunca `/js/...`.
+**Caminhos relativos.** O site roda na raiz (Railway). Use `./js/...`, nunca `/js/...`.
 
 **Avaliação do motor.** O Stockfish responde do ponto de vista de quem joga. Converta com `toWhite` (`js/eval.js`) antes de exibir ou comparar.
 
