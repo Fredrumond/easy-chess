@@ -68,20 +68,21 @@ describe("app.js sem handlers de backup JSON", () => {
   });
 });
 
-describe("sync Chess.com envia para a conta no sucesso", () => {
+describe("sync Chess.com grava na importação", () => {
   const app = read("js/app.js");
 
-  it("sem arquivos ou sem meses novos também chama o envio", () => {
+  it("não filtra meses pela âncora e não envia em lote no final", () => {
     const helper = app.slice(
       app.indexOf("async function finishSuccessfulChessComSync("),
       app.indexOf("function finishSyncImport(")
     );
     assert.match(helper, /markChessComSynced/);
-    assert.match(helper, /pushAccountGames/);
+    assert.doesNotMatch(helper, /pushAccountGames/);
 
     const sync = app.slice(app.indexOf("async function syncChessCom("), app.indexOf("async function importFiles("));
-    assert.equal(sync.split("finishSuccessfulChessComSync").length - 1, 3);
+    assert.equal(sync.includes("monthEndsBefore"), false);
+    assert.equal(sync.includes("importAnchor"), false);
+    assert.match(sync, /commitNewAccountGames|importPgnText/);
     assert.match(sync, /if \(!archives\.length\)[\s\S]*?finishSuccessfulChessComSync/);
-    assert.match(sync, /if \(!months\.length\)[\s\S]*?finishSuccessfulChessComSync/);
   });
 });

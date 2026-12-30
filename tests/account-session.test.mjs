@@ -182,6 +182,20 @@ describe("createAccountSession", () => {
     assert.equal(session.userId(), USER_B);
   });
 
+  it("addGames só entra com sessão e não concatena duplicata da carga", async () => {
+    const session = createSession({
+      listGames: async () => ({ ok: true, games: [accountGame({ fingerprint: "fp-1" })] }),
+    });
+    session.addGames([accountGame({ fingerprint: "fp-new", id: "new" })]);
+    assert.deepEqual(session.games(), []);
+    await session.load(sessionOf(USER_A));
+    session.addGames([accountGame({ fingerprint: "fp-new", id: "new", engine: { 1: { klass: "best" } } })]);
+    assert.equal(session.games()[0].fingerprint, "fp-new");
+    assert.equal(session.games()[1].fingerprint, "fp-1");
+    assert.ok(session.knownFingerprints().has("fp-1"));
+    assert.ok(session.knownFingerprints().has("fp-new"));
+  });
+
   it("resposta atrasada de outro userId é ignorada", async () => {
     let resolveFirst;
     let calls = 0;

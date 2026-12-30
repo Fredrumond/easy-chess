@@ -133,10 +133,30 @@ export function createAccountSession(deps = {}) {
     return load({ userId });
   }
 
+  function knownFingerprints() {
+    const set = new Set();
+    for (const game of games) {
+      const fingerprint = typeof game?.fingerprint === "string" ? game.fingerprint.trim() : "";
+      if (fingerprint) set.add(fingerprint);
+    }
+    return set;
+  }
+
+  function addGames(newGames) {
+    if (!userId) return snapshot();
+    const incoming = Array.isArray(newGames) ? newGames : [];
+    if (!incoming.length) return snapshot();
+    games = attachLocalAnalyses(incoming, getAnalyses()).concat(games);
+    emit();
+    return snapshot();
+  }
+
   return {
     load,
     retry,
     clear,
+    addGames,
+    knownFingerprints,
     subscribe,
     games: () => games,
     status: () => statusOf(),
