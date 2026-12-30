@@ -2,19 +2,41 @@
 
 Revisa as suas partidas no navegador: PGN, Chess.com, Stockfish e o explorador da sua base.
 
-Tudo fica no seu browser. Não há conta nem servidor.
+Ver, importar e sincronizar partidas exige conta conectada. Estudos e Como funciona continuam abertos sem login. Toda partida importada fica na conta, inclusive o PGN. Análises do motor, estudos e o nick continuam neste navegador.
 
 Sirva a pasta com `python3 -m http.server 8765` e abra http://localhost:8765
 
-Em Dados, informe o nick como no PGN e sincronize o Chess.com, ou arraste um arquivo `.pgn`.
+Entre na conta, informe o nick como no PGN em Dados e sincronize o Chess.com, ou arraste um arquivo `.pgn`.
 
 O motor é Stockfish 19 lite. Este projeto é GNU GPL-3.0 — veja `LICENSE`.
 
-Site: https://fredrumond.github.io/easy-chess/
+Site atual: https://fredrumond.github.io/easy-chess/
+
+## Publicar
+
+Produção alvo: [Railway Website](https://docs.railway.com/websites) a partir de `main`. Site estático, sem container. Até o corte, o GitHub Pages continua no ar.
+
+O que sobe é só o conteúdo de `public/`, montado por `scripts/stage-site.sh`: `index.html`, `css/`, `js/`, `data/`, `vendor/`, `LICENSE` e `_headers`. Docs, testes, migrations e workflows ficam de fora.
+
+### Railway
+
+1. Em [railway.com/new](https://railway.com/new), escolha **Website** e conecte este repositório.
+2. Produção na branch `main`. Ative *PR environments* se quiser preview.
+3. No serviço, em Settings:
+   - **Build command:** `sh scripts/stage-site.sh`
+   - **Output directory:** `public`
+   - **Website type:** Static site
+   - Sem start command (senão vira container e deixa de ser grátis)
+4. Depois do primeiro deploy, acrescente a URL em *Site URL* e *Redirect URLs* no Auth do Supabase.
+5. Desligue o GitHub Pages nas configurações do repositório.
+
+Se tiver domínio próprio, acrescente em Networking e lance já nele.
+
+Para conferir o pacote localmente: `sh scripts/stage-site.sh` e sirva `public/` com `python3 -m http.server 8765`. No dia a dia continue servindo a pasta do repositório, não `public/`.
 
 ## Fluxo de branches
 
-GitHub Pages publica **somente** o que está em `main`.
+O Railway (e, até o corte, o GitHub Pages) publica **somente** o que está em `main`.
 
 - `main` — produção. Não commitar direto aqui.
 - `develop` — integração. Base de todo o trabalho.
@@ -53,7 +75,7 @@ gh workflow run revisao-pr.yml -f pr=<número>         # revisa um PR sob demand
 
 ## Release
 
-Leva `develop` para `main`. O merge em `main` publica o GitHub Pages. A tag cria a GitHub Release.
+Leva `develop` para `main`. O merge em `main` publica o site. A tag cria a GitHub Release.
 
 Versão SemVer: `feat` sobe MINOR, `fix` sobe PATCH, `BREAKING CHANGE` sobe MAJOR.
 

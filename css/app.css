@@ -416,7 +416,8 @@ body[data-page="stats"] #stats-page,
 body[data-page="explorer"] #explorer-page,
 body[data-page="study"] #study-page,
 body[data-page="data"] #data-page,
-body[data-page="about"] #about-page { display: block; }
+body[data-page="about"] #about-page,
+body[data-page="account"] #account-page { display: block; }
 
 .page-wrap {
   width: min(960px, 100%);
@@ -476,6 +477,37 @@ body[data-page="about"] #about-page { display: block; }
 }
 .nick-hint { margin-top: 0.4rem; }
 .nick-hint:empty { display: none; }
+.account-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
+  padding: 0.95rem 1.1rem;
+  max-width: 24rem;
+}
+.account-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.account-form .field { width: 100%; }
+.account-form button { align-self: flex-start; }
+.account-msg {
+  color: var(--danger-ink);
+  font-size: 0.85rem;
+  margin: 0.4rem 0 0;
+}
+.account-help,
+.account-privacy {
+  color: var(--muted);
+  font-size: 0.8rem;
+  max-width: 34rem;
+}
+.account-help a { color: var(--accent); }
+.account-privacy { margin: 1rem 0 0; }
+.account-email { word-break: break-all; }
 @media (max-width: 600px) {
   .panel-row { flex-direction: column; align-items: stretch; }
   .field { width: 100%; }
@@ -577,6 +609,13 @@ button.home-game:hover { background: var(--panel-2); }
   gap: 0.6rem;
   flex-wrap: wrap;
 }
+.game-list .home-empty {
+  padding: 0.85rem 0.4rem;
+  border: none;
+  text-align: left;
+}
+.game-list .home-empty h2 { font-size: 1rem; }
+#data-games-gate .home-empty { margin-bottom: 1rem; }
 
 .about-hero { padding: 1.1rem 1.2rem; }
 .about-hero h2 { font-size: 1.05rem; font-weight: 650; margin-bottom: 0.4rem; }

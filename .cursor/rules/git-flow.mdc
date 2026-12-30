@@ -5,12 +5,12 @@ alwaysApply: true
 
 # Git flow
 
-- `main` é produção. O GitHub Pages publica só esta branch. Nunca commitar nem fazer push direto em `main`.
+- `main` é produção. O Railway publica só esta branch. Até o corte, o GitHub Pages também. Nunca commitar nem fazer push direto em `main`.
 - `develop` é a branch de integração. Toda feature sai dela.
 - Nova feature sempre começa a partir de `develop`: `git checkout develop`, `git pull origin develop`, depois crie a branch. Não ramifique a partir da branch atual, de `main` nem de outra feature. Exceção: hotfix de produção sai de `main`.
 - Nomear branches pelo type: `feat/<nome>`, `fix/<nome>`, `docs/<nome>`, `chore/<nome>`, `hotfix/<nome>`.
 - Commits e título do PR seguem Conventional Commits 1.0.0.
 - Abrir PR de feature com base `develop`. Não abrir PR de feature para `main`.
 - Release: PR `develop` → `main` com título `chore(release): vX.Y.Z`. Merge commit, não squash.
-- Tag anotada `vX.Y.Z` na `main` e push da tag. Isso cria a GitHub Release e o merge já publicou o Pages.
+- Tag anotada `vX.Y.Z` na `main` e push da tag. Isso cria a GitHub Release e o merge já publica o site.
 - Hotfix de produção: sai de `main`, PR para `main`, depois merge de volta em `develop`.

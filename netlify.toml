@@ -1,5 +1,6 @@
 [build]
-  publish = "."
+  command = "sh scripts/stage-site.sh"
+  publish = "public"
 
 [[headers]]
   for = "/*.wasm"

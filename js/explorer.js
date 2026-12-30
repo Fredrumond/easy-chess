@@ -3,9 +3,10 @@ import { getChess } from "./chess.js?v=20261128";
 import { renderBoard } from "./board.js?v=20261128";
 import { bookForColor, listRepertoire } from "./repertoire.js?v=20261128";
 import { createStudy, findStudyWithPosition, getStudy, notesAt, pathToPosition } from "./studies.js?v=20261128";
+import { gamesGateHtml } from "./account-session.js?v=20261230c";
 
 export function createExplorerPage(deps) {
-  const { getGames, getMyName, myColor, getGameSans, onOpenGame, onOpenStudy, showToast } = deps;
+  const { getGames, getGamesViewState, getMyName, myColor, getGameSans, onOpenGame, onOpenStudy, showToast, onRetryGames } = deps;
   let explorerOpen = false;
 let explorerColor = "white";
 let explorerChess = null;
@@ -817,6 +818,22 @@ function explorerRefsHtml() {
 
 function renderExplorer() {
   if (!explorerOpen) return;
+  const status = typeof getGamesViewState === "function" ? getGamesViewState() : "ready";
+  const gate = document.getElementById("explorer-gate");
+  const main = document.getElementById("explorer-main");
+  if (status !== "ready") {
+    if (gate) {
+      gate.hidden = false;
+      gate.innerHTML = `<h1 class="page-title">Explorador</h1>${gamesGateHtml(status, escapeHtml)}`;
+    }
+    if (main) main.hidden = true;
+    return;
+  }
+  if (gate) {
+    gate.hidden = true;
+    gate.innerHTML = "";
+  }
+  if (main) main.hidden = false;
   if (!explorerChess) resetExplorerLine();
   const base = document.getElementById("explorer-base");
   if (base) {
@@ -894,6 +911,12 @@ const intro = document.getElementById("explorer-intro");
 if (intro) intro.textContent = explorerIntroText();
 
 document.getElementById("explorer-page").addEventListener("click", (event) => {
+  const retry = event.target.closest("[data-retry-games]");
+  if (retry) {
+    event.preventDefault();
+    if (typeof onRetryGames === "function") onRetryGames();
+    return;
+  }
   const colorBtn = event.target.closest("[data-ex-color]");
   if (colorBtn) {
     const next = colorBtn.dataset.exColor === "black" ? "black" : "white";

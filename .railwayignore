@@ -1,0 +1,10 @@
+# Arquivos que não entram no upload do CLI (`railway up`).
+# O site publicado é só o que scripts/stage-site.sh copia para public/.
+.cursor
+.github
+docs
+supabase
+tests
+AGENTS.md
+README.md
+netlify.toml
