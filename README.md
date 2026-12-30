@@ -42,8 +42,8 @@ Container Node no mesmo projeto Railway, outro serviço, a partir do mesmo repos
 
 1. No mesmo projeto do Website, crie um serviço **Empty** / container (não Website).
 2. Conecte o mesmo repositório `Fredrumond/easy-chess`, branch `main`.
-3. Start command: `node server/index.js`. Não use o output `public/` e não rode `scripts/stage-site.sh` neste serviço.
-4. Gere um domínio público e copie a URL HTTPS para `js/coach-config.js` (`coachApiUrl`) no deploy de produção. Em localhost o app usa `http://localhost:8787`.
+3. Em Variables, defina `RAILWAY_DOCKERFILE_PATH=server/Dockerfile`. A imagem traz o Node 24 e já sobe o servidor: deixe Root Directory, build e start command vazios. Healthcheck: `/health`.
+4. Gere um domínio público e confira se é a URL em `js/coach-config.js` (`PRODUCTION_URL`). Em localhost o app usa `http://localhost:8787`.
 5. Variáveis (nomes em `server/.env.example`; sem colar segredos no repositório):
    - `PORT` — o Railway preenche
    - `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` — as mesmas do site (chave publicável, nunca `sb_secret_` / `service_role`)
