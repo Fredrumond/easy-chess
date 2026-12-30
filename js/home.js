@@ -1,11 +1,12 @@
 import { escapeHtml, formatDate } from "./util.js?v=20261128";
 import { playedAtFromParts } from "./pgn.js?v=20261219";
-import { gamesGateHtml } from "./account-session.js?v=20261230c";
+import { gamesGateHtml } from "./account-session.js?v=20261230f";
 
 const SHORTCUTS = [
   { page: "games", title: "Partidas", text: "Revise lance a lance e analise com o motor quando quiser." },
   { page: "stats", title: "Estatísticas", text: "Rating, resultados e desempenho por abertura." },
   { page: "explorer", title: "Explorador", text: "O que você mais jogou em cada posição." },
+  { page: "study", title: "Estudos", text: "Linhas de repertório. Exige conta conectada." },
   { page: "about", title: "Como funciona", text: "Para que serve o app." },
 ];
 

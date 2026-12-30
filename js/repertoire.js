@@ -1,4 +1,4 @@
-import { listStudies, studiesVersion } from "./studies.js?v=20261128";
+import { listStudies, studiesVersion } from "./studies.js?v=20261230";
 
 /**
  * Repertório: o livro que o explorador lê, montado a partir dos estudos.

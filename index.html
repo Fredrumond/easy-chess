@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Easy Chess</title>
-  <link rel="stylesheet" href="./css/app.css?v=20261230" />
+  <link rel="stylesheet" href="./css/app.css?v=20261230d" />
   <script>
     try {
       var theme = localStorage.getItem("easy-chess-theme");
@@ -115,7 +115,7 @@
           <div class="panel about-hero">
             <h2>Para que serve</h2>
             <p>O Easy Chess organiza as suas partidas. Você revisa cada lance com o motor e, no explorador, vê o que você jogou em cada posição.</p>
-            <p>Ver, importar e sincronizar partidas exige conta conectada. Estudos e Como funciona continuam abertos sem login. Toda partida importada fica na conta, inclusive o PGN com nomes de outras pessoas. Análises do motor, estudos e o nick continuam neste navegador.</p>
+            <p>Ver partidas e estudos exige conta conectada. Como funciona continua aberto. Toda partida importada fica na conta, inclusive o PGN com nomes de outras pessoas. Análises, estudos, nick e preferências também ficam na conta. Tema e menu recolhido ficam neste aparelho.</p>
           </div>
 
           <h2 class="panel-label">O ciclo</h2>
@@ -129,7 +129,7 @@
             <li class="panel">
               <span class="about-step-n">2</span>
               <h3>A revisão lance a lance</h3>
-              <p>Quando você pedir, o motor analisa a partida: dá a precisão de cada lado e classifica cada lance, do melhor lance ao erro grave.</p>
+              <p>Quando você pedir, o motor analisa a partida: dá a precisão de cada lado e classifica cada lance, do melhor lance ao erro grave. Depois, se estiver disponível para a sua conta, você pode pedir um texto de treinador gerado por inteligência artificial — ele explica a partida e pode conter erros.</p>
             </li>
             <li class="panel">
               <span class="about-step-n">3</span>
@@ -144,7 +144,7 @@
             <div class="panel-row">
               <div>
                 <h3>A revisão das suas partidas</h3>
-                <p>Clique em Analisar partida para ver a precisão, o gráfico de avaliação e a nota de cada lance.</p>
+                <p>Clique em Analisar partida para ver a precisão, o gráfico de avaliação e a nota de cada lance. A análise escrita do treinador, quando disponível, é a pedido e não está aberta a todas as contas.</p>
               </div>
             </div>
             <div class="panel-row">
@@ -167,8 +167,9 @@
             <a class="panel-row" href="#/partidas"><div><h3>Partidas</h3><p>Lista com filtros por linha de lances, cor, resultado, data e abertura. Revisão com motor e comparação entre partidas.</p></div></a>
             <a class="panel-row" href="#/estatisticas"><div><h3>Estatísticas</h3><p>Rating, resultados e desempenho por abertura.</p></div></a>
             <a class="panel-row" href="#/explorador"><div><h3>Explorador</h3><p>A árvore das suas partidas, com o que você jogou em cada posição.</p></div></a>
-            <a class="panel-row" href="#/conta"><div><h3>Conta</h3><p>Necessária para ver, importar e sincronizar partidas. Estudos e Como funciona continuam abertos sem login.</p></div></a>
-            <a class="panel-row" href="#/dados"><div><h3>Dados</h3><p>Seu nick, sincronização com o Chess.com e importação.</p></div></a>
+            <a class="panel-row" href="#/estudos"><div><h3>Estudos</h3><p>Linhas de repertório e notas. Exige conta conectada.</p></div></a>
+            <a class="panel-row" href="#/conta"><div><h3>Conta</h3><p>Necessária para ver partidas e estudos. Como funciona continua aberto.</p></div></a>
+            <a class="panel-row" href="#/dados"><div><h3>Dados</h3><p>Nick da conta, sincronização com o Chess.com e importação.</p></div></a>
           </div>
 
           <h2 class="panel-label">Para começar</h2>
@@ -307,7 +308,7 @@
             <div class="panel-row">
               <div>
                 <h3>Seu nick</h3>
-                <p>Nome como aparece no PGN e no Chess.com. É ele que define vitória, derrota e a sua cor.</p>
+                <p>Nome como aparece no PGN e no Chess.com. Fica na conta e define vitória, derrota e a sua cor.</p>
                 <p id="nick-hint" class="nick-hint"></p>
               </div>
               <input type="text" id="my-name" class="field" placeholder="como no PGN" />
@@ -350,6 +351,6 @@
 
   <div class="toast" id="toast" role="status"></div>
 
-  <script type="module" src="./js/app.js?v=20261230d"></script>
+  <script type="module" src="./js/app.js?v=20261230m"></script>
 </body>
 </html>

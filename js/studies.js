@@ -5,18 +5,16 @@
  * As notas usam a chave da posição (FEN sem os contadores), então valem em transposições.
  */
 
-const STORAGE_KEY = "easy_chess_studies_v1";
-
-let studies = load();
+let studies = [];
 let version = 0;
 
-function clean(raw) {
-  if (!raw || typeof raw !== "object") return null;
+export function clean(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const lines = (Array.isArray(raw.lines) ? raw.lines : [])
     .filter((line) => Array.isArray(line) && line.length)
     .map((line) => line.map(String));
   const notes = {};
-  if (raw.notes && typeof raw.notes === "object") {
+  if (raw.notes && typeof raw.notes === "object" && !Array.isArray(raw.notes)) {
     for (const [key, text] of Object.entries(raw.notes)) {
       if (typeof text === "string" && text.trim()) notes[key] = text;
     }
@@ -31,26 +29,20 @@ function clean(raw) {
   };
 }
 
-function load() {
-  try {
-    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(data) ? data.map(clean).filter(Boolean) : [];
-  } catch (_) {
-    return [];
-  }
-}
-
-function save() {
+function bump() {
   version++;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(studies));
-  } catch (err) {
-    console.error("estudos", err);
-  }
 }
 
 function newId() {
-  return `st-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 export function positionKey(fen) {
@@ -79,27 +71,27 @@ export function createStudy({ name, color, moves }) {
     createdAt: new Date().toISOString(),
   };
   studies.push(study);
-  save();
+  bump();
   return study;
 }
 
-/** Aplica fn no estudo e salva. */
+/** Aplica fn no estudo e atualiza a memória. */
 export function updateStudy(id, fn) {
   const study = getStudy(id);
   if (!study) return null;
   fn(study);
-  save();
+  bump();
   return study;
 }
 
 export function deleteStudy(id) {
   studies = studies.filter((study) => study.id !== id);
-  save();
+  bump();
 }
 
 export function replaceStudies(list) {
   studies = (Array.isArray(list) ? list : []).map(clean).filter(Boolean);
-  save();
+  bump();
 }
 
 export function setNote(id, fen, text) {

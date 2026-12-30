@@ -18,6 +18,9 @@ const FORBIDDEN = [
   /partidas e estudos continuam neste navegador/i,
   /partidas existem só/i,
   /arquivo PGN continua só neste navegador/i,
+  /estudos e Como funciona continuam abertos/i,
+  /análises do motor, estudos e o nick continuam neste navegador/i,
+  /estudos e análises do motor continuam neste navegador/i,
 ];
 
 function assertNoForbidden(text) {
@@ -33,20 +36,30 @@ describe("textos da conta e do Como funciona", () => {
     assert.match(PRIVACY_TEXT, /PGN/);
     assert.match(PRIVACY_TEXT, /nomes de outras pessoas/);
     assert.match(PRIVACY_TEXT, /análises do motor/i);
+    assert.match(PRIVACY_TEXT, /análise do treinador/i);
+    assert.match(PRIVACY_TEXT, /inteligência artificial/i);
+    assert.match(PRIVACY_TEXT, /sem os nomes/i);
+    assert.match(PRIVACY_TEXT, /nick/i);
+    assert.match(PRIVACY_TEXT, /estudos/i);
+    assert.match(PRIVACY_TEXT, /canal de contato/i);
+    assert.doesNotMatch(PRIVACY_TEXT, /continuam neste navegador/i);
+    assert.doesNotMatch(PRIVACY_TEXT, /partida inteira/i);
+    assert.doesNotMatch(PRIVACY_TEXT, /com os nomes vai/i);
   });
 
-  it("visitante explica que ver partidas exige entrar", () => {
+  it("visitante explica que ver partidas e estudos exige entrar", () => {
     assertNoForbidden(VISITOR_INTRO);
     assert.match(VISITOR_INTRO, /exige entrar na conta/i);
-    assert.match(VISITOR_INTRO, /Estudos/);
-    assert.match(VISITOR_INTRO, /Como funciona/);
+    assert.match(VISITOR_INTRO, /estudos/i);
+    assert.match(VISITOR_INTRO, /Como funciona continua aberto/i);
+    assert.doesNotMatch(VISITOR_INTRO, /abertos sem login/i);
   });
 
-  it("conectado: sair esconde as partidas neste navegador e elas ficam na conta", () => {
+  it("conectado: sair esconde os dados neste navegador e eles ficam na conta", () => {
     assertNoForbidden(SIGNED_IN_NOTE);
-    assert.match(SIGNED_IN_NOTE, /esconde as partidas neste navegador/i);
+    assert.match(SIGNED_IN_NOTE, /esconde os dados da conta neste navegador/i);
     assert.match(SIGNED_IN_NOTE, /permanecem na conta/);
-    assert.match(SIGNED_IN_NOTE, /estudos/i);
+    assert.doesNotMatch(SIGNED_IN_NOTE, /continuam neste navegador/i);
   });
 });
 
@@ -72,11 +85,15 @@ describe("index.html sem backup JSON e sem apagar lista", () => {
   it("Como funciona descreve partidas na conta e login exigido para vê-las", () => {
     assertNoForbidden(html);
     assert.match(html, /exige conta conectada/);
-    assert.match(html, /Estudos e Como funciona continuam abertos/);
+    assert.match(html, /Como funciona continua aberto/);
     assert.match(html, /Toda partida importada fica na conta/);
     assert.match(html, /PGN com nomes de outras pessoas/);
     assert.doesNotMatch(html, /Nesta versão entram as sincronizadas com o Chess\.com/);
     assert.doesNotMatch(html, /Login opcional/);
+    assert.doesNotMatch(html, /Estudos e Como funciona continuam abertos/);
+    assert.match(html, /treinador/i);
+    assert.match(html, /inteligência artificial/);
+    assert.doesNotMatch(html, /aberto a todas as contas/);
   });
 
   it("não contém botão nem zona de apagar partidas", () => {
@@ -99,7 +116,7 @@ describe("app.js sem handlers de backup JSON nem limpar lista", () => {
     assert.equal(app.includes("backupInput"), false);
     assert.doesNotMatch(app, /btn-export(?!-pgn)/);
     assert.equal(app.includes("easy-chess-backup"), false);
-    assert.equal(app.includes("listStudies"), false);
+    assert.doesNotMatch(app, /from ["']\.\/studies\.js/);
     assert.equal(app.includes("replaceStudies"), false);
   });
 
@@ -117,8 +134,12 @@ describe("README alinhado à conta", () => {
   it("não diz que o login é opcional para ver partidas", () => {
     assertNoForbidden(readme);
     assert.match(readme, /exige conta conectada/);
-    assert.match(readme, /Estudos e Como funciona/);
+    assert.match(readme, /Como funciona continua aberto/);
     assert.match(readme, /PGN/);
+    assert.match(readme, /Tema e menu recolhido/);
+    assert.match(readme, /sessão do login fica no navegador/i);
+    assert.match(readme, /treinador/i);
+    assert.match(readme, /não está aberta a todas as contas/);
   });
 });
 
