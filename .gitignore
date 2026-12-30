@@ -23,5 +23,5 @@ temp/
 # Planos de fatia ficam só na máquina local
 docs/plan-slice/
 
-# Site montado para o Railway / Pages
+# Site montado para o Railway
 public/
