@@ -2,11 +2,11 @@
 
 Revisa as suas partidas no navegador: PGN, Chess.com, Stockfish e o explorador da sua base.
 
-O login com e-mail e senha é opcional: nenhuma tela exige conta. Com a conta conectada, as partidas ficam na conta e acompanham você em outro dispositivo. Nesta versão entram as sincronizadas com o Chess.com. Estudos e análises do motor continuam neste navegador.
+Ver, importar e sincronizar partidas exige conta conectada. Estudos e Como funciona continuam abertos sem login. Toda partida importada fica na conta, inclusive o PGN. Análises do motor, estudos e o nick continuam neste navegador.
 
 Sirva a pasta com `python3 -m http.server 8765` e abra http://localhost:8765
 
-Em Dados, informe o nick como no PGN e sincronize o Chess.com, ou arraste um arquivo `.pgn`.
+Entre na conta, informe o nick como no PGN em Dados e sincronize o Chess.com, ou arraste um arquivo `.pgn`.
 
 O motor é Stockfish 19 lite. Este projeto é GNU GPL-3.0 — veja `LICENSE`.
 

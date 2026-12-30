@@ -1,5 +1,11 @@
 import { uid, escapeHtml, formatDate, readFileAsText } from "./util.js?v=20261128";
-import { loadStore, saveStore, parseLastChessComSyncAt } from "./store.js?v=20261226";
+import {
+  attachLocalAnalyses,
+  loadStore,
+  saveStore,
+  parseLastChessComSyncAt,
+  upsertLocalAnalysis,
+} from "./store.js?v=20261230";
 import { getChess } from "./chess.js?v=20261128";
 import {
   normalizeAnchor,
@@ -23,32 +29,30 @@ import { renderBoard } from "./board.js?v=20261128";
 import { createFeedback } from "./ui.js?v=20261224b";
 import { normUci, toWhite, whiteShare, uciToSan, terminalResult, formatEval } from "./eval.js?v=20261219";
 import { gradeAt, gradeLabel, gradeMark, reportHtml, plyFromChartClick } from "./report.js?v=20261219b";
-import { createStatsPage } from "./stats.js?v=20261128";
-import { createExplorerPage } from "./explorer.js?v=20261128";
+import { createStatsPage } from "./stats.js?v=20261230";
+import { createExplorerPage } from "./explorer.js?v=20261230";
 import { createStudyPage } from "./study.js?v=20261128";
 import { createCompare } from "./compare.js?v=20261219";
-import { createHomePage } from "./home.js?v=20261224b";
+import { createHomePage } from "./home.js?v=20261230";
 import { createNav } from "./nav.js?v=20261128";
 import { createAuth } from "./auth.js?v=20261226f";
 import { supabaseUrl, supabasePublishableKey } from "./auth-config.js?v=20261226c";
-import { createAccountPage } from "./account.js?v=20261226g";
+import { createAccountPage } from "./account.js?v=20261230";
+import { createAccountSession, gamesGateHtml } from "./account-session.js?v=20261230c";
 import {
   createCloudGames,
-  gamesEligibleForAccount,
-  mergeLocalWithAccount,
-  shouldPushAccountGames,
-} from "./cloud-games.js?v=20261226b";
+  commitNewAccountGames,
+  isDuplicateFingerprint,
+} from "./cloud-games.js?v=20261230c";
 import {
   listArchives,
   listMonthGames,
-  monthEndsBefore,
   monthLabel,
   standardPgns,
 } from "./chesscom.js?v=20261128";
 
 
 const els = {
-  clearBtn: document.getElementById("btn-clear"),
   exportPgnBtn: document.getElementById("btn-export-pgn"),
   compareBtn: document.getElementById("btn-compare"),
   selectAllBtn: document.getElementById("btn-select-all"),
@@ -89,6 +93,11 @@ const auth = createAuth({
 const cloudGames = createCloudGames({
   getClient: () => auth.getClient(),
 });
+const accountSession = createAccountSession({
+  listGames: () => cloudGames.listGames(),
+  getAnalyses: () => gameAnalyses,
+  attachLocalAnalyses,
+});
 
 
 let filters = {
@@ -106,12 +115,12 @@ const sansCache = new Map(); // gameId -> string[]
 let divergeInfoCache = new Map(); // gameId -> info|null for current peer group
 
 let store = loadStore();
-let games = store.games;
+let games = Array.isArray(store.games) ? store.games : [];
+let gameAnalyses = store.gameAnalyses && typeof store.gameAnalyses === "object" ? store.gameAnalyses : {};
 let myName = typeof store.myName === "string" ? store.myName.trim() : "";
 const { myColor, outcomeForMe, myOrientation } = bindPlayer(() => myName);
 let compareMoveCount = store.compareMoveCount || 10; // quantos lances completos (1. e4 e5 = 1)
 let compareLockstep = store.compareLockstep !== false; // mover todas juntas
-// Partida mais recente já salva. Importações seguintes só entram se forem mais novas.
 let importAnchor = normalizeAnchor(store.importAnchor);
 let lastChessComSyncAt = parseLastChessComSyncAt(store.lastChessComSyncAt);
 
@@ -153,8 +162,21 @@ let lastMove = null;
 
 els.myName.value = myName;
 
+function persistAnalysesFromGames() {
+  for (const game of games) {
+    const fingerprint = typeof game?.fingerprint === "string" ? game.fingerprint.trim() : "";
+    if (!fingerprint) continue;
+    gameAnalyses = upsertLocalAnalysis(gameAnalyses, fingerprint, {
+      engine: game.engine,
+      patterns: game.patterns,
+      orientation: game.orientation,
+    });
+  }
+}
+
 function persist() {
-  store = { myName, compareMoveCount, compareLockstep, importAnchor, lastChessComSyncAt, games };
+  persistAnalysesFromGames();
+  store = { myName, compareMoveCount, compareLockstep, importAnchor, lastChessComSyncAt, gameAnalyses };
   saveStore(store);
 }
 
@@ -298,16 +320,17 @@ function enrichAllOpenings() {
   refreshOpeningFilterOptions();
 }
 
-function importPgnText(text, sourceName, stopOnError = true) {
+async function importPgnText(text, sourceName, stopOnError = true) {
+  const userId = auth.getSession()?.userId;
+  if (!userId) {
+    return { added: 0, failed: 0, skipped: 0, refused: true };
+  }
   const chunks = splitPgnGames(text);
-  let added = 0;
   let failed = 0;
   let skipped = 0;
   let num = nextGameNumber();
-  const floorT = importAnchor ? importAnchor.t : null;
-  const floorKeys = new Set(importAnchor ? importAnchor.keys : []);
-  const undatedKeys = new Set(importAnchor ? importAnchor.undated : []);
-  const batch = new Set();
+  const known = accountSession.knownFingerprints();
+  const batch = [];
 
   for (const pgn of chunks) {
     try {
@@ -325,17 +348,11 @@ function importPgnText(text, sourceName, stopOnError = true) {
         if (replay.load_pgn(storedPgn, { sloppy: true })) sans = replay.history();
       } catch (_) {}
       const key = gameFingerprint(canon, sans);
-      const t = playedAtFromParts(canon.Date, canon.EndTime || momentEnd(headers));
-      const already =
-        t == null
-          ? undatedKeys.has(key) || batch.has(key)
-          : batch.has(key) ||
-            (floorT != null && (t < floorT || (t === floorT && floorKeys.has(key))));
-      if (already) {
+      if (isDuplicateFingerprint(key, known)) {
         skipped++;
         continue;
       }
-      batch.add(key);
+      known.add(key);
       const game = {
         id: uid(),
         number: num++,
@@ -360,16 +377,28 @@ function importPgnText(text, sourceName, stopOnError = true) {
         endTime: canon.EndTime,
       };
       enrichGameOpening(game);
-      games.unshift(game);
-      rememberImported(t, key);
-      added++;
+      batch.push(game);
     } catch (err) {
       console.error(err);
       failed++;
       if (stopOnError) throw err;
     }
   }
-  return { added, failed, skipped };
+
+  if (!batch.length) return { added: 0, failed, skipped };
+
+  const committed = await commitNewAccountGames({
+    games: batch,
+    upsertGames: (list) => cloudGames.upsertGames(list),
+    knownFingerprints: accountSession.knownFingerprints(),
+    userId,
+  });
+  if (!committed.ok) {
+    return { added: 0, failed, skipped, error: committed.message };
+  }
+  accountSession.addGames(committed.games);
+  persist();
+  return { added: committed.added, failed, skipped: skipped + committed.skipped };
 }
 
 
@@ -844,72 +873,25 @@ function ensureGameFingerprint(game) {
   return game.fingerprint;
 }
 
-let pulledForUserId = null;
-let pullingAccountGames = false;
-
-async function pullAccountGames() {
-  const userId = auth.getSession()?.userId;
-  if (!userId || !cloudGames.isAvailable()) {
-    pulledForUserId = null;
-    return;
+function applySessionGames() {
+  games = accountSession.games();
+  let next = games.reduce((acc, game) => Math.max(acc, Number(game.number) || 0), 0);
+  for (const game of games) {
+    if (!game.id) game.id = uid();
+    if (!game.number) game.number = ++next;
+    if (!game.patterns || typeof game.patterns !== "object") game.patterns = {};
+    ensureGameFingerprint(game);
   }
-  if (pullingAccountGames || pulledForUserId === userId) return;
-  pullingAccountGames = true;
-  const previous = games.slice();
-  const previousSelected = selectedId;
-  const previousAnchor = importAnchor;
-  try {
-    const result = await cloudGames.listGames();
-    if (!result.ok) {
-      showToast(result.message, true);
-      return;
-    }
-    for (const game of games) ensureGameFingerprint(game);
-    const merged = mergeLocalWithAccount(games, result.games);
-    let next = merged.reduce((acc, game) => Math.max(acc, Number(game.number) || 0), 0);
-    for (const game of merged) {
-      if (!game.id) game.id = uid();
-      if (!game.number) game.number = ++next;
-      if (!game.patterns || typeof game.patterns !== "object") game.patterns = {};
-      ensureGameFingerprint(game);
-    }
-    games = merged;
-    if (!games.some((game) => game.id === previousSelected)) selectedId = games[0]?.id ?? null;
-    if (games.length) importAnchor = buildImportAnchor();
-    persistSaved();
-    pulledForUserId = userId;
-    invalidateSansCache();
-    refreshOpeningFilterOptions();
-    renderAll();
-  } catch (_) {
-    games = previous;
-    selectedId = previousSelected;
-    importAnchor = previousAnchor;
-    showToast("Não foi possível carregar as partidas da conta. O histórico deste navegador continua intacto.", true);
-  } finally {
-    pullingAccountGames = false;
-  }
-}
-
-async function pushAccountGames() {
-  const userId = auth.getSession()?.userId;
-  if (!shouldPushAccountGames({ syncSucceeded: true, aborted: false, userId })) return;
-  if (!cloudGames.isAvailable()) return;
-  for (const game of games) ensureGameFingerprint(game);
-  const eligible = gamesEligibleForAccount(games, userId);
-  if (!eligible.length) return;
-  const result = await cloudGames.upsertGames(eligible);
-  if (!result.ok) {
-    showToast(result.message, true);
-    return;
-  }
-  for (const game of eligible) game.accountUserId = userId;
-  persist();
+  if (!games.some((game) => game.id === selectedId)) selectedId = games[0]?.id ?? null;
+  compareIds = new Set([...compareIds].filter((id) => games.some((game) => game.id === id)));
+  if (mode === "compare" && compareIds.size < 2) mode = "view";
+  invalidateSansCache();
+  refreshOpeningFilterOptions();
+  renderAll();
 }
 
 async function finishSuccessfulChessComSync() {
   markChessComSynced();
-  await pushAccountGames();
 }
 
 function finishSyncImport() {
@@ -942,6 +924,10 @@ function syncResultText({ added, skipped, failed, variants, aborted }) {
 
 async function syncChessCom() {
   if (syncing) return;
+  if (!auth.getSession()?.userId) {
+    showToast("Entre na conta para sincronizar as partidas.", true);
+    return;
+  }
   const username = els.myName.value.trim();
   if (!username) {
     showToast("Informe o seu nick do Chess.com.", true);
@@ -960,6 +946,7 @@ async function syncChessCom() {
   let failed = 0;
   let variants = 0;
   let aborted = false;
+  let writeFailed = false;
 
   try {
     setSyncStatus("Buscando o histórico…");
@@ -969,32 +956,32 @@ async function syncChessCom() {
       await finishSuccessfulChessComSync();
       return;
     }
-    const floor = importAnchor && importAnchor.t != null ? importAnchor.t : null;
-    const months = archives.filter(
-      (archive) => floor == null || !monthEndsBefore(archive.year, archive.month, floor)
-    );
-    if (!months.length) {
-      showToast("Nenhuma partida nova no Chess.com.");
-      await finishSuccessfulChessComSync();
-      return;
-    }
 
-    for (let i = 0; i < months.length; i++) {
+    for (let i = 0; i < archives.length; i++) {
       if (signal.aborted) throw Object.assign(new Error("Aborted"), { name: "AbortError" });
-      const archive = months[i];
-      setSyncStatus(`${monthLabel(archive.year, archive.month)} · ${i + 1} de ${months.length}`);
+      const archive = archives[i];
+      setSyncStatus(`${monthLabel(archive.year, archive.month)} · ${i + 1} de ${archives.length}`);
       const monthGames = await listMonthGames(archive.url, signal);
       const batch = standardPgns(monthGames);
       variants += batch.variants;
       if (!batch.pgns.length) continue;
-      const result = importPgnText(batch.pgns.join("\n\n"), "chess.com", false);
+      const result = await importPgnText(batch.pgns.join("\n\n"), "chess.com", false);
+      if (result.refused) {
+        showToast("Entre na conta para sincronizar as partidas.", true);
+        return;
+      }
+      if (result.error) {
+        writeFailed = true;
+        showToast(result.error, true);
+        break;
+      }
       added += result.added;
       skipped += result.skipped;
       failed += result.failed;
-      if (result.added) persistSaved();
     }
 
     if (added) finishSyncImport();
+    if (writeFailed) return;
     const nickNote = nickMismatchNote(added);
     showToast(
       syncResultText({ added, skipped, failed, variants, aborted }) +
@@ -1029,6 +1016,10 @@ async function importFiles(fileList) {
     showToast("Espere a sincronização terminar.", true);
     return;
   }
+  if (!auth.getSession()?.userId) {
+    showToast("Entre na conta para importar partidas.", true);
+    return;
+  }
   const files = Array.from(fileList || []);
   if (!files.length) {
     showToast("Nenhum arquivo selecionado.", true);
@@ -1044,7 +1035,15 @@ async function importFiles(fileList) {
         failures++;
         continue;
       }
-      const result = importPgnText(text, file.name);
+      const result = await importPgnText(text, file.name);
+      if (result.refused) {
+        showToast("Entre na conta para importar partidas.", true);
+        return;
+      }
+      if (result.error) {
+        showToast(result.error, true);
+        return;
+      }
       total += result.added;
       failures += result.failed;
       skipped += result.skipped;
@@ -1125,6 +1124,15 @@ function syncGamesLayout() {
 
 function renderList() {
   paintFiltersBadge();
+  const status = accountSession.status();
+  if (status !== "ready") {
+    els.count.textContent = "0 partidas";
+    els.compareBtn.disabled = true;
+    els.compareBtn.classList.remove("active-mode");
+    els.compareBtn.textContent = "Comparar (0)";
+    els.list.innerHTML = `<li class="empty">${gamesGateHtml(status, escapeHtml)}</li>`;
+    return;
+  }
   const visible = filteredGames();
   const n = games.length;
   const v = visible.length;
@@ -1140,7 +1148,7 @@ function renderList() {
     mode === "compare" ? "Sair da comparação" : `Comparar (${compareIds.size})`;
 
   if (!n) {
-    els.list.innerHTML = `<li class="empty">Nenhuma partida salva.</li>`;
+    els.list.innerHTML = `<li class="empty">Nenhuma partida nesta conta.</li>`;
     return;
   }
   if (!v) {
@@ -1532,11 +1540,19 @@ async function runAnalysis(game, my) {
 function renderViewer() {
   const game = findGame(selectedId);
   if (!game) {
+    const status = accountSession.status();
+    if (status !== "ready") {
+      els.workspace.innerHTML = `
+        <div class="viewer empty-state" id="viewer">
+          ${gamesGateHtml(status, escapeHtml)}
+        </div>`;
+      return;
+    }
     els.workspace.innerHTML = `
       <div class="viewer empty-state" id="viewer">
         <div class="drop-zone" id="drop-zone">
           <p>Arraste um arquivo <strong>.pgn</strong> aqui</p>
-          <p style="margin-top:0.5rem;font-size:0.85rem">ou use <strong>Importar PGN</strong></p>
+          <p style="margin-top:0.5rem;font-size:0.85rem">ou use <strong>Importar PGN</strong> em Dados</p>
         </div>
       </div>`;
     bindDropZone(document.getElementById("drop-zone"));
@@ -1659,14 +1675,14 @@ const accountPage = createAccountPage({
   escapeHtml,
   showToast,
 });
-auth.subscribe((session) => {
-  if (session?.userId) void pullAccountGames();
-  else pulledForUserId = null;
-});
-void auth.start();
+
+function retryAccountGames() {
+  void accountSession.retry();
+}
 
 const homePage = createHomePage({
   getGames: () => games,
+  getGamesViewState: () => accountSession.status(),
   getMyName: () => myName,
   getLastChessComSyncAt: () => lastChessComSyncAt,
   myColor,
@@ -1680,17 +1696,21 @@ const homePage = createHomePage({
     navigate("data");
     syncChessCom();
   },
+  onRetryGames: retryAccountGames,
 });
 
 const statsPage = createStatsPage({
   getGames: () => games,
+  getGamesViewState: () => accountSession.status(),
   getMyName: () => myName,
   myColor,
   outcomeForMe,
+  onRetryGames: retryAccountGames,
 });
 
 const explorerPage = createExplorerPage({
   getGames: () => games,
+  getGamesViewState: () => accountSession.status(),
   getMyName: () => myName,
   myColor,
   getGameSans,
@@ -1704,6 +1724,7 @@ const explorerPage = createExplorerPage({
     studyPage.openAt(id, path);
   },
   showToast,
+  onRetryGames: retryAccountGames,
 });
 
 const studyPage = createStudyPage({
@@ -1775,6 +1796,7 @@ function showPage(next) {
   }
   if (next === "home") homePage.render();
   if (next === "account") accountPage.render();
+  if (next === "data") paintDataGamesGate();
   nav.setActive(next, PAGES[next].title);
   document.title = `${PAGES[next].title} · Easy Chess`;
   window.scrollTo(0, 0);
@@ -1788,6 +1810,21 @@ function navigate(next) {
 
 window.addEventListener("hashchange", () => showPage(pageFromHash()));
 
+function paintDataGamesGate() {
+  const gate = document.getElementById("data-games-gate");
+  const actions = document.getElementById("data-games-actions");
+  if (!gate || !actions) return;
+  if (auth.getSession()?.userId) {
+    gate.hidden = true;
+    gate.innerHTML = "";
+    actions.hidden = false;
+    return;
+  }
+  gate.hidden = false;
+  gate.innerHTML = gamesGateHtml("signed-out", escapeHtml);
+  actions.hidden = true;
+}
+
 function renderAll() {
   syncGamesLayout();
   renderList();
@@ -1795,9 +1832,10 @@ function renderAll() {
   else renderViewer();
   if (page === "home") homePage.render();
   if (page === "account") accountPage.render();
+  if (page === "data") paintDataGamesGate();
   if (statsPage.isOpen()) statsPage.render();
   if (explorerPage.isOpen()) explorerPage.render();
-  nav.setCount(games.length);
+  nav.setCount(accountSession.status() === "ready" ? games.length : 0);
   nav.setUser(myName);
   paintNickBanner();
 }
@@ -1899,27 +1937,6 @@ els.selectNoneBtn.addEventListener("click", () => {
   renderAll();
 });
 
-els.clearBtn.addEventListener("click", () => {
-  if (syncing) {
-    showToast("Espere a sincronização terminar.", true);
-    return;
-  }
-  if (!games.length) return;
-  if (!confirm("Apagar todas as partidas salvas neste navegador?")) return;
-  cancelStudy();
-  games = [];
-  importAnchor = null;
-  selectedId = null;
-  compareIds.clear();
-  comparePage.resetPly();
-  mode = "view";
-  explorerPage.resetLine();
-  persist();
-  invalidateSansCache();
-  renderAll();
-  showToast("Lista limpa.");
-});
-
 els.myName.addEventListener("change", () => {
   myName = els.myName.value.trim();
   persist();
@@ -1928,7 +1945,20 @@ els.myName.addEventListener("change", () => {
   renderAll();
 });
 
+els.workspace.addEventListener("click", (e) => {
+  const retry = e.target.closest("[data-retry-games]");
+  if (!retry) return;
+  e.preventDefault();
+  retryAccountGames();
+});
+
 els.list.addEventListener("click", (e) => {
+  const retry = e.target.closest("[data-retry-games]");
+  if (retry) {
+    e.preventDefault();
+    retryAccountGames();
+    return;
+  }
   const check = e.target.closest("input[data-compare]");
   if (check) {
     e.stopPropagation();
@@ -2075,6 +2105,16 @@ try {
 showPage(pageFromHash());
 paintLastChessComSync();
 renderAll();
+
+auth.subscribe((session) => {
+  if (session?.userId) void accountSession.load(session);
+  else accountSession.clear();
+});
+accountSession.subscribe((snap) => {
+  applySessionGames();
+  if (snap.status === "error" && snap.error) showToast(snap.error, true);
+});
+void auth.start();
 
 if (typeof OpeningBook !== "undefined" && OpeningBook.isReady() && games.length) {
   showToast(`Aberturas: ${openingsTagged}/${games.length} com ECO.`);

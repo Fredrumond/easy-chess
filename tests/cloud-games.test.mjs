@@ -6,13 +6,14 @@ import {
   CLOUD_MESSAGES,
   LIST_PAGE_SIZE,
   UPSERT_BATCH_SIZE,
+  commitNewAccountGames,
   createCloudGames,
   fromAccountRow,
   gamesEligibleForAccount,
   isAccountPushSource,
+  isDuplicateFingerprint,
   mapCloudError,
   mergeLocalWithAccount,
-  shouldPushAccountGames,
   toAccountRow,
 } from "../js/cloud-games.js";
 
@@ -210,7 +211,7 @@ describe("listGames e upsertGames com cliente mockado", () => {
     const { cloud } = configured({ listError: { message: `falhou ${PGN}` } });
     const result = await cloud.listGames();
     assert.equal(result.ok, false);
-    assert.equal(result.message, CLOUD_MESSAGES.generic);
+    assert.equal(result.message, CLOUD_MESSAGES.read);
     assertSafeMessage(result);
   });
 });
@@ -243,13 +244,14 @@ describe("mapeamento e fusão", () => {
     assert.equal(game.source, "lichess");
   });
 
-  it("isAccountPushSource nesta versão só aceita chess.com", () => {
-    assert.equal(isAccountPushSource({ source: CHESSCOM_SOURCE }), true);
+  it("isAccountPushSource aceita qualquer origem com fingerprint e PGN", () => {
+    assert.equal(isAccountPushSource(localGame({ source: CHESSCOM_SOURCE })), true);
+    assert.equal(isAccountPushSource(localGame({ source: "meu.pgn" })), true);
     assert.equal(isAccountPushSource({ source: "meu.pgn" }), false);
-    assert.equal(isAccountPushSource({ source: "lichess" }), false);
+    assert.equal(isAccountPushSource({ fingerprint: "fp", pgn: "" }), false);
   });
 
-  it("gamesEligibleForAccount filtra origem e dono", () => {
+  it("gamesEligibleForAccount filtra dono e aceita arquivo PGN", () => {
     const eligible = gamesEligibleForAccount(
       [
         localGame({ fingerprint: "a", accountUserId: undefined }),
@@ -261,8 +263,16 @@ describe("mapeamento e fusão", () => {
     );
     assert.deepEqual(
       eligible.map((game) => game.fingerprint),
-      ["a", "b"]
+      ["a", "b", "d"]
     );
+  });
+
+  it("isDuplicateFingerprint ignora a data e só olha o conjunto", () => {
+    const known = new Set(["fp-old"]);
+    assert.equal(isDuplicateFingerprint("fp-old", known), true);
+    assert.equal(isDuplicateFingerprint("fp-new", known), false);
+    assert.equal(isDuplicateFingerprint("  fp-old  ", ["fp-old"]), true);
+    assert.equal(isDuplicateFingerprint("", known), false);
   });
 
   it("mergeLocalWithAccount mantém local na duplicata e acrescenta o que só está na conta", () => {
@@ -297,13 +307,57 @@ describe("mapeamento e fusão", () => {
   });
 });
 
-describe("shouldPushAccountGames", () => {
-  it("só envia após sync Chess.com concluída com usuário", () => {
-    assert.equal(shouldPushAccountGames({ syncSucceeded: true, aborted: false, userId: USER_A }), true);
-    assert.equal(shouldPushAccountGames({ syncSucceeded: true, aborted: true, userId: USER_A }), false);
-    assert.equal(shouldPushAccountGames({ syncSucceeded: false, aborted: false, userId: USER_A }), false);
-    assert.equal(shouldPushAccountGames({ syncSucceeded: true, aborted: false, userId: "" }), false);
-    assert.equal(shouldPushAccountGames({ syncSucceeded: true, aborted: false }), false);
+describe("commitNewAccountGames", () => {
+  it("upsert ok insere as novas e conta added", async () => {
+    const upserts = [];
+    const result = await commitNewAccountGames({
+      userId: USER_A,
+      knownFingerprints: new Set(["fp-old"]),
+      games: [
+        localGame({ fingerprint: "fp-old", date: "2026.01.01" }),
+        localGame({ fingerprint: "fp-new", date: "2025.01.01", source: "meu.pgn" }),
+      ],
+      upsertGames: async (games) => {
+        upserts.push(games);
+        return { ok: true, count: games.length };
+      },
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.added, 1);
+    assert.equal(result.skipped, 1);
+    assert.equal(upserts.length, 1);
+    assert.equal(upserts[0][0].fingerprint, "fp-new");
+    assert.equal(upserts[0][0].source, "meu.pgn");
+    assert.equal(result.games[0].accountUserId, USER_A);
+  });
+
+  it("upsert falho não devolve partidas e a mensagem não traz PGN", async () => {
+    const result = await commitNewAccountGames({
+      userId: USER_A,
+      knownFingerprints: new Set(),
+      games: [localGame({ fingerprint: "fp-new" })],
+      upsertGames: async () => ({ ok: false, message: CLOUD_MESSAGES.generic }),
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.added, 0);
+    assert.deepEqual(result.games, []);
+    assert.equal(result.message.includes(PGN), false);
+  });
+
+  it("sem sessão não chama upsert", async () => {
+    let called = 0;
+    const result = await commitNewAccountGames({
+      userId: "",
+      games: [localGame()],
+      upsertGames: async () => {
+        called += 1;
+        return { ok: true, count: 1 };
+      },
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.refused, true);
+    assert.equal(called, 0);
+    assert.equal(result.added, 0);
   });
 });
 
@@ -311,6 +365,13 @@ describe("mapCloudError", () => {
   it("rede vira conexão e o resto é genérico sem ecoar PGN", () => {
     assert.equal(mapCloudError(new TypeError("Failed to fetch")), CLOUD_MESSAGES.connection);
     assert.equal(mapCloudError({ message: PGN }), CLOUD_MESSAGES.generic);
+    assert.equal(mapCloudError({ message: PGN }, "read"), CLOUD_MESSAGES.read);
     assert.equal(mapCloudError({ message: PGN }).includes(PGN), false);
+  });
+
+  it("mensagem de nuvem não promete cópia local", () => {
+    for (const message of Object.values(CLOUD_MESSAGES)) {
+      assert.equal(message.includes("histórico deste navegador continua intacto"), false);
+    }
   });
 });

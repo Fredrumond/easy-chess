@@ -4,13 +4,13 @@ export const ACCOUNT_CONTACT = {
 };
 
 export const PRIVACY_TEXT =
-  "Usamos o seu e-mail só para identificar a conta no Easy Chess. Com a conta conectada, as partidas ficam na conta e acompanham você em outro dispositivo. Nesta versão entram as sincronizadas com o Chess.com; outras origens vêm depois. Estudos e análises do motor continuam neste navegador. Para excluir a conta, peça pelo canal de contato indicado nesta tela.";
+  "Usamos o seu e-mail só para identificar a conta no Easy Chess. Toda partida importada fica na conta, inclusive o PGN com nomes de outras pessoas. Análises do motor, estudos e o nick continuam neste navegador. Para excluir a conta, peça pelo canal de contato indicado nesta tela.";
 
 export const VISITOR_INTRO =
-  "O login é opcional. Nenhuma tela exige conta. Com a conta conectada, as partidas ficam na conta e acompanham você em outro dispositivo. Nesta versão entram as sincronizadas com o Chess.com; outras origens vêm depois. Estudos e análises do motor continuam neste navegador.";
+  "Ver, importar e sincronizar partidas exige entrar na conta. Estudos e Como funciona continuam abertos sem login. Com a conta conectada, as partidas acompanham você em outro dispositivo.";
 
 export const SIGNED_IN_NOTE =
-  "Sair não apaga as partidas nem os estudos deste navegador. As partidas da conta continuam na conta.";
+  "Sair esconde as partidas neste navegador; elas permanecem na conta. Estudos e análises do motor continuam neste navegador.";
 
 const EMPTY_FIELDS = "Preencha e-mail e senha.";
 const INVALID_EMAIL = "Informe um e-mail válido.";

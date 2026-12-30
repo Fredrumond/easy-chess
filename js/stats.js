@@ -1,8 +1,9 @@
 import { escapeHtml } from "./util.js?v=20261128";
 import { parseHeaders, playedAtFromParts, momentEnd } from "./pgn.js?v=20261219";
+import { gamesGateHtml } from "./account-session.js?v=20261230c";
 
 export function createStatsPage(deps) {
-  const { getGames, getMyName, myColor, outcomeForMe } = deps;
+  const { getGames, getGamesViewState, getMyName, myColor, outcomeForMe, onRetryGames } = deps;
   let statsOpen = false;
 let statsSpeed = null;
 let statsColor = "all";
@@ -593,6 +594,11 @@ function bindStatsChart(root, points) {
 function renderStats() {
   const root = document.getElementById("stats-root");
   if (!root) return;
+  const status = typeof getGamesViewState === "function" ? getGamesViewState() : "ready";
+  if (status !== "ready") {
+    root.innerHTML = `<h1 class="page-title">Estatísticas</h1>${gamesGateHtml(status, escapeHtml)}`;
+    return;
+  }
   const mine = getGames().filter((game) => myColor(game));
   if (!mine.length) {
     const who = escapeHtml((getMyName() || "").trim() || "você");
@@ -746,6 +752,12 @@ function renderStats() {
   }
 
 document.getElementById("stats-page").addEventListener("click", (event) => {
+  const retry = event.target.closest("[data-retry-games]");
+  if (retry) {
+    event.preventDefault();
+    if (typeof onRetryGames === "function") onRetryGames();
+    return;
+  }
   const speedBtn = event.target.closest("[data-speed]");
   if (speedBtn) {
     statsSpeed = speedBtn.dataset.speed;

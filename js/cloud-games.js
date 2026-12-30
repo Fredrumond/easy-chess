@@ -7,7 +7,8 @@ export const UPSERT_BATCH_SIZE = 200;
 export const CLOUD_MESSAGES = {
   unavailable: "O serviço de contas está indisponível.",
   connection: "Sem conexão. Verifique a internet e tente de novo.",
-  generic: "Não foi possível guardar as partidas na conta. O histórico deste navegador continua intacto.",
+  read: "Não foi possível carregar as partidas da conta. Tente de novo.",
+  generic: "Não foi possível guardar as partidas na conta. Tente de novo.",
 };
 
 const SELECT_COLUMNS = [
@@ -51,9 +52,9 @@ function isNetworkError(error) {
   return /failed to fetch|networkerror|network request failed|load failed/i.test(message);
 }
 
-export function mapCloudError(error) {
+export function mapCloudError(error, kind = "write") {
   if (isNetworkError(error)) return CLOUD_MESSAGES.connection;
-  return CLOUD_MESSAGES.generic;
+  return kind === "read" ? CLOUD_MESSAGES.read : CLOUD_MESSAGES.generic;
 }
 
 function fail(message) {
@@ -61,7 +62,15 @@ function fail(message) {
 }
 
 export function isAccountPushSource(game) {
-  return ACCOUNT_PUSH_SOURCES.includes(asText(game?.source));
+  return Boolean(asText(game?.fingerprint).trim() && asText(game?.pgn));
+}
+
+export function isDuplicateFingerprint(fingerprint, knownFingerprints) {
+  const key = asText(fingerprint).trim();
+  if (!key) return false;
+  if (knownFingerprints instanceof Set) return knownFingerprints.has(key);
+  if (Array.isArray(knownFingerprints)) return knownFingerprints.includes(key);
+  return false;
 }
 
 export function toAccountRow(game) {
@@ -117,15 +126,47 @@ export function fromAccountRow(row) {
 
 export function gamesEligibleForAccount(localGames, userId) {
   const current = asText(userId).trim();
+  if (!current) return [];
   const list = Array.isArray(localGames) ? localGames : [];
   return list.filter((game) => {
     if (!isAccountPushSource(game)) return false;
-    const fingerprint = asText(game?.fingerprint).trim();
-    if (!fingerprint || !asText(game?.pgn)) return false;
     const owner = asText(game?.accountUserId).trim();
     if (owner && owner !== current) return false;
     return true;
   });
+}
+
+export async function commitNewAccountGames({ games, upsertGames, knownFingerprints, userId } = {}) {
+  const current = asText(userId).trim();
+  if (!current || typeof upsertGames !== "function") {
+    return { ok: false, added: 0, skipped: 0, games: [], refused: true, message: CLOUD_MESSAGES.unavailable };
+  }
+  const known = knownFingerprints instanceof Set ? new Set(knownFingerprints) : new Set(knownFingerprints || []);
+  const incoming = Array.isArray(games) ? games : [];
+  const fresh = [];
+  let skipped = 0;
+  for (const game of incoming) {
+    const fingerprint = asText(game?.fingerprint).trim();
+    if (!fingerprint || !asText(game?.pgn) || isDuplicateFingerprint(fingerprint, known)) {
+      skipped += 1;
+      continue;
+    }
+    known.add(fingerprint);
+    fresh.push(game);
+  }
+  if (!fresh.length) return { ok: true, added: 0, skipped, games: [] };
+  const result = await upsertGames(fresh);
+  if (!result?.ok) {
+    return {
+      ok: false,
+      added: 0,
+      skipped,
+      games: [],
+      message: result?.message || CLOUD_MESSAGES.generic,
+    };
+  }
+  for (const game of fresh) game.accountUserId = current;
+  return { ok: true, added: fresh.length, skipped, games: fresh };
 }
 
 export function mergeLocalWithAccount(localGames, accountGames) {
@@ -176,7 +217,7 @@ export function createCloudGames(deps = {}) {
           .select(SELECT_COLUMNS)
           .order("imported_at", { ascending: false })
           .range(from, to);
-        if (error) return fail(mapCloudError(error));
+        if (error) return fail(mapCloudError(error, "read"));
         const rows = Array.isArray(data) ? data : [];
         for (const row of rows) games.push(fromAccountRow(row));
         if (rows.length < LIST_PAGE_SIZE) break;
@@ -184,7 +225,7 @@ export function createCloudGames(deps = {}) {
       }
       return { ok: true, games };
     } catch (err) {
-      return fail(mapCloudError(err));
+      return fail(mapCloudError(err, "read"));
     }
   }
 
