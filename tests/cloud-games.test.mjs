@@ -313,4 +313,10 @@ describe("mapCloudError", () => {
     assert.equal(mapCloudError({ message: PGN }), CLOUD_MESSAGES.generic);
     assert.equal(mapCloudError({ message: PGN }).includes(PGN), false);
   });
+
+  it("mensagem de nuvem não promete cópia local", () => {
+    for (const message of Object.values(CLOUD_MESSAGES)) {
+      assert.equal(message.includes("histórico deste navegador continua intacto"), false);
+    }
+  });
 });

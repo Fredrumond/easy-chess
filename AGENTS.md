@@ -1,6 +1,6 @@
 # Easy Chess
 
-App estático que revisa partidas de xadrez no navegador: PGN, Chess.com, Stockfish, explorador e estudos de repertório. HTML, CSS e módulos ES puros. Não há build nem `package.json`. O login com e-mail e senha é opcional e nenhuma tela exige conta. Com a conta conectada, as partidas ficam na conta (nesta versão entram as sincronizadas com o Chess.com); análises, estudos, nick e a última sincronização continuam no navegador. O Auth e a tabela de partidas do Supabase são o servidor desta entrega. O que está no repositório é o que vai para o ar.
+App estático que revisa partidas de xadrez no navegador: PGN, Chess.com, Stockfish, explorador e estudos de repertório. HTML, CSS e módulos ES puros. Não há build nem `package.json`. O login com e-mail e senha é opcional e nenhuma tela exige conta. Com a conta conectada, as partidas ficam na conta (nesta versão entram as sincronizadas com o Chess.com). Análises, estudos, nick e a última sincronização continuam no navegador. A lista de partidas não é mais a lista de trabalho em `easy_chess_store_v2`. O Auth e a tabela de partidas do Supabase são o servidor desta entrega. O que está no repositório é o que vai para o ar.
 
 Responda e escreva em português: interface, comentários, commits e PRs. Identificadores no código ficam em inglês.
 
@@ -34,7 +34,7 @@ Depois abra a tela alterada no navegador, veja se o console está sem erros e, s
 - `js/auth.js`: cadastro, login, sessão e logout. Recebe URL, chave publicável e `createClient` por `deps`. Não importa `app.js`. Recusa chave secreta. Expõe `getClient()` e a sessão pode incluir `userId`.
 - `js/auth-config.js`: URL e chave publicável (`sb_publishable_...`) do Supabase. Nunca a chave secreta (`sb_secret_...`) nem a `service_role`.
 - `js/cloud-games.js`: listagem e upsert das partidas da conta (`createCloudGames({ getClient })`). Não importa `app.js`. Tabela `account_games` no Supabase, com RLS por `auth.uid()` e campo `source` da origem. Sem DELETE nesta entrega. `app.js` busca na sessão e, nesta versão, envia após sincronização Chess.com bem-sucedida (`ACCOUNT_PUSH_SOURCES`).
-- `js/store.js` e `js/studies.js`: persistência das partidas e dos estudos.
+- `js/store.js` e `js/studies.js`: persistência local (nick, âncora, preferências, análises por fingerprint e estudos). `loadStore` não devolve o array `games` do JSON como lista de trabalho; `saveStore` não grava essa lista e não apaga um `games` residual já presente.
 - `js/repertoire.js`: livro do explorador, montado a partir dos estudos.
 - `js/engine.js` e `js/openings.js`: scripts clássicos, não módulos. Expõem `StockfishClient` e `OpeningBook` em `window`.
 - `vendor/`: bibliotecas de terceiros (`chess.min.js`, Stockfish, `@supabase/supabase-js`). Não editar.
@@ -50,7 +50,7 @@ Código novo de tela vai no módulo dela. `app.js` já é grande: não o use com
 
 O mesmo módulo com duas versões é carregado duas vezes. Em `studies.js`, que guarda estado, isso cria duas cópias dos dados.
 
-**Dados do usuário.** Estudos, análises, marcas, nick, âncora de importação e a última sincronização Chess.com ficam no `localStorage`. Com a conta conectada, as partidas também vão para a tabela `account_games` (campo `source` identifica a origem). Nesta versão o envio é das partidas `chess.com`. Chaves locais: `easy_chess_store_v2`, `easy_chess_studies_v1`, `easy-chess-theme` e `easy-chess-nav-collapsed`. A sessão do Auth fica no armazenamento do próprio cliente Supabase, **fora** dessas chaves. Não grave a sessão em `easy_chess_store_v2`. Não imprima e-mail, senha nem o conteúdo das partidas no `console`.
+**Dados do usuário.** Estudos, nick, âncora de importação, última sincronização Chess.com e o mapa `gameAnalyses` (análises do motor, marcas e orientação por fingerprint) ficam no `localStorage`. A lista de partidas **não** vai em `easy_chess_store_v2` como lista de trabalho; um array `games` antigo no JSON permanece intacto e sem uso. Com a conta conectada, as partidas também vão para a tabela `account_games` (campo `source` identifica a origem). Nesta versão o envio é das partidas `chess.com`. Chaves locais: `easy_chess_store_v2`, `easy_chess_studies_v1`, `easy-chess-theme` e `easy-chess-nav-collapsed`. A sessão do Auth fica no armazenamento do próprio cliente Supabase, **fora** dessas chaves. Não grave a sessão em `easy_chess_store_v2`. Não imprima e-mail, senha nem o conteúdo das partidas no `console`.
 
 - Não renomeie chaves nem mude o formato salvo sem migrar os dados antigos.
 - Campo novo precisa de valor padrão na leitura. Não há backup JSON no app.

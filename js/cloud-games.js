@@ -7,7 +7,7 @@ export const UPSERT_BATCH_SIZE = 200;
 export const CLOUD_MESSAGES = {
   unavailable: "O serviço de contas está indisponível.",
   connection: "Sem conexão. Verifique a internet e tente de novo.",
-  generic: "Não foi possível guardar as partidas na conta. O histórico deste navegador continua intacto.",
+  generic: "Não foi possível guardar as partidas na conta. Tente de novo.",
 };
 
 const SELECT_COLUMNS = [

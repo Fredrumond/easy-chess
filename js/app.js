@@ -1,5 +1,5 @@
 import { uid, escapeHtml, formatDate, readFileAsText } from "./util.js?v=20261128";
-import { loadStore, saveStore, parseLastChessComSyncAt } from "./store.js?v=20261226";
+import { loadStore, saveStore, parseLastChessComSyncAt, upsertLocalAnalysis } from "./store.js?v=20261230";
 import { getChess } from "./chess.js?v=20261128";
 import {
   normalizeAnchor,
@@ -37,7 +37,7 @@ import {
   gamesEligibleForAccount,
   mergeLocalWithAccount,
   shouldPushAccountGames,
-} from "./cloud-games.js?v=20261226b";
+} from "./cloud-games.js?v=20261230";
 import {
   listArchives,
   listMonthGames,
@@ -106,7 +106,8 @@ const sansCache = new Map(); // gameId -> string[]
 let divergeInfoCache = new Map(); // gameId -> info|null for current peer group
 
 let store = loadStore();
-let games = store.games;
+let games = Array.isArray(store.games) ? store.games : [];
+let gameAnalyses = store.gameAnalyses && typeof store.gameAnalyses === "object" ? store.gameAnalyses : {};
 let myName = typeof store.myName === "string" ? store.myName.trim() : "";
 const { myColor, outcomeForMe, myOrientation } = bindPlayer(() => myName);
 let compareMoveCount = store.compareMoveCount || 10; // quantos lances completos (1. e4 e5 = 1)
@@ -153,8 +154,21 @@ let lastMove = null;
 
 els.myName.value = myName;
 
+function persistAnalysesFromGames() {
+  for (const game of games) {
+    const fingerprint = typeof game?.fingerprint === "string" ? game.fingerprint.trim() : "";
+    if (!fingerprint) continue;
+    gameAnalyses = upsertLocalAnalysis(gameAnalyses, fingerprint, {
+      engine: game.engine,
+      patterns: game.patterns,
+      orientation: game.orientation,
+    });
+  }
+}
+
 function persist() {
-  store = { myName, compareMoveCount, compareLockstep, importAnchor, lastChessComSyncAt, games };
+  persistAnalysesFromGames();
+  store = { myName, compareMoveCount, compareLockstep, importAnchor, lastChessComSyncAt, gameAnalyses };
   saveStore(store);
 }
 
