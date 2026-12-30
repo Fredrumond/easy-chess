@@ -7,6 +7,17 @@ export function parseLastChessComSyncAt(value) {
   return Number.isFinite(ms) ? value : null;
 }
 
+export function normalizeAccountFields(game) {
+  if (!game || typeof game !== "object") return game;
+  const fingerprint = typeof game.fingerprint === "string" ? game.fingerprint.trim() : "";
+  const accountUserId = typeof game.accountUserId === "string" ? game.accountUserId.trim() : "";
+  if (fingerprint) game.fingerprint = fingerprint;
+  else delete game.fingerprint;
+  if (accountUserId) game.accountUserId = accountUserId;
+  else delete game.accountUserId;
+  return game;
+}
+
 export function loadStore() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -18,7 +29,7 @@ export function loadStore() {
         compareLockstep: data.compareLockstep !== false,
         importAnchor: data.importAnchor || null,
         lastChessComSyncAt: parseLastChessComSyncAt(data.lastChessComSyncAt),
-        games: Array.isArray(data.games) ? data.games : [],
+        games: Array.isArray(data.games) ? data.games.map(normalizeAccountFields) : [],
       };
     }
   } catch (_) {}
@@ -31,7 +42,7 @@ export function loadStore() {
         compareMoveCount: 10,
         compareLockstep: true,
         lastChessComSyncAt: null,
-        games: old.map((g) => ({ ...g, patterns: g.patterns || {}, number: g.number || 0 })),
+        games: old.map((g) => normalizeAccountFields({ ...g, patterns: g.patterns || {}, number: g.number || 0 })),
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
       return migrated;

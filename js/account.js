@@ -3,8 +3,14 @@ export const ACCOUNT_CONTACT = {
   href: "https://github.com/Fredrumond/easy-chess/issues/new",
 };
 
-const PRIVACY_TEXT =
-  "Usamos o seu e-mail só para identificar a conta no Easy Chess. Partidas e estudos continuam neste navegador, nesta versão. Para excluir a conta, peça pelo canal de contato indicado nesta tela.";
+export const PRIVACY_TEXT =
+  "Usamos o seu e-mail só para identificar a conta no Easy Chess. Com a conta conectada, as partidas ficam na conta e acompanham você em outro dispositivo. Nesta versão entram as sincronizadas com o Chess.com; outras origens vêm depois. Estudos e análises do motor continuam neste navegador. Para excluir a conta, peça pelo canal de contato indicado nesta tela.";
+
+export const VISITOR_INTRO =
+  "O login é opcional. Nenhuma tela exige conta. Com a conta conectada, as partidas ficam na conta e acompanham você em outro dispositivo. Nesta versão entram as sincronizadas com o Chess.com; outras origens vêm depois. Estudos e análises do motor continuam neste navegador.";
+
+export const SIGNED_IN_NOTE =
+  "Sair não apaga as partidas nem os estudos deste navegador. As partidas da conta continuam na conta.";
 
 const EMPTY_FIELDS = "Preencha e-mail e senha.";
 const INVALID_EMAIL = "Informe um e-mail válido.";
@@ -74,7 +80,7 @@ export function createAccountPage(deps) {
     const disabled = busy ? "disabled" : "";
     return `
       <h1 class="page-title">Conta</h1>
-      <p>O login é opcional. Nenhuma tela exige conta. Partidas e estudos continuam neste navegador.</p>
+      <p>${escapeHtml(VISITOR_INTRO)}</p>
       ${messageHtml()}
       <h2 class="panel-label">Criar conta</h2>
       <form class="panel account-form" data-account-form="sign-up" novalidate>
@@ -113,7 +119,7 @@ export function createAccountPage(deps) {
           <div>
             <h3>Conectado</h3>
             <p>Conta ativa: <strong class="account-email">${escapeHtml(session.email)}</strong></p>
-            <p>Sair não apaga as partidas nem os estudos deste navegador.</p>
+            <p>${escapeHtml(SIGNED_IN_NOTE)}</p>
           </div>
           <button type="button" data-sign-out="1" ${disabled}>Sair</button>
         </div>
