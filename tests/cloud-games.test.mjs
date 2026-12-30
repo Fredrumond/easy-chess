@@ -210,7 +210,7 @@ describe("listGames e upsertGames com cliente mockado", () => {
     const { cloud } = configured({ listError: { message: `falhou ${PGN}` } });
     const result = await cloud.listGames();
     assert.equal(result.ok, false);
-    assert.equal(result.message, CLOUD_MESSAGES.generic);
+    assert.equal(result.message, CLOUD_MESSAGES.read);
     assertSafeMessage(result);
   });
 });
@@ -311,6 +311,7 @@ describe("mapCloudError", () => {
   it("rede vira conexão e o resto é genérico sem ecoar PGN", () => {
     assert.equal(mapCloudError(new TypeError("Failed to fetch")), CLOUD_MESSAGES.connection);
     assert.equal(mapCloudError({ message: PGN }), CLOUD_MESSAGES.generic);
+    assert.equal(mapCloudError({ message: PGN }, "read"), CLOUD_MESSAGES.read);
     assert.equal(mapCloudError({ message: PGN }).includes(PGN), false);
   });
 

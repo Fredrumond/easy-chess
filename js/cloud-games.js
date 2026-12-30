@@ -7,6 +7,7 @@ export const UPSERT_BATCH_SIZE = 200;
 export const CLOUD_MESSAGES = {
   unavailable: "O serviço de contas está indisponível.",
   connection: "Sem conexão. Verifique a internet e tente de novo.",
+  read: "Não foi possível carregar as partidas da conta. Tente de novo.",
   generic: "Não foi possível guardar as partidas na conta. Tente de novo.",
 };
 
@@ -51,9 +52,9 @@ function isNetworkError(error) {
   return /failed to fetch|networkerror|network request failed|load failed/i.test(message);
 }
 
-export function mapCloudError(error) {
+export function mapCloudError(error, kind = "write") {
   if (isNetworkError(error)) return CLOUD_MESSAGES.connection;
-  return CLOUD_MESSAGES.generic;
+  return kind === "read" ? CLOUD_MESSAGES.read : CLOUD_MESSAGES.generic;
 }
 
 function fail(message) {
@@ -176,7 +177,7 @@ export function createCloudGames(deps = {}) {
           .select(SELECT_COLUMNS)
           .order("imported_at", { ascending: false })
           .range(from, to);
-        if (error) return fail(mapCloudError(error));
+        if (error) return fail(mapCloudError(error, "read"));
         const rows = Array.isArray(data) ? data : [];
         for (const row of rows) games.push(fromAccountRow(row));
         if (rows.length < LIST_PAGE_SIZE) break;
@@ -184,7 +185,7 @@ export function createCloudGames(deps = {}) {
       }
       return { ok: true, games };
     } catch (err) {
-      return fail(mapCloudError(err));
+      return fail(mapCloudError(err, "read"));
     }
   }
 

@@ -1,5 +1,11 @@
 import { uid, escapeHtml, formatDate, readFileAsText } from "./util.js?v=20261128";
-import { loadStore, saveStore, parseLastChessComSyncAt, upsertLocalAnalysis } from "./store.js?v=20261230";
+import {
+  attachLocalAnalyses,
+  loadStore,
+  saveStore,
+  parseLastChessComSyncAt,
+  upsertLocalAnalysis,
+} from "./store.js?v=20261230";
 import { getChess } from "./chess.js?v=20261128";
 import {
   normalizeAnchor,
@@ -32,12 +38,12 @@ import { createNav } from "./nav.js?v=20261128";
 import { createAuth } from "./auth.js?v=20261226f";
 import { supabaseUrl, supabasePublishableKey } from "./auth-config.js?v=20261226c";
 import { createAccountPage } from "./account.js?v=20261226g";
+import { createAccountSession } from "./account-session.js?v=20261230";
 import {
   createCloudGames,
   gamesEligibleForAccount,
-  mergeLocalWithAccount,
   shouldPushAccountGames,
-} from "./cloud-games.js?v=20261230";
+} from "./cloud-games.js?v=20261230b";
 import {
   listArchives,
   listMonthGames,
@@ -88,6 +94,11 @@ const auth = createAuth({
 });
 const cloudGames = createCloudGames({
   getClient: () => auth.getClient(),
+});
+const accountSession = createAccountSession({
+  listGames: () => cloudGames.listGames(),
+  getAnalyses: () => gameAnalyses,
+  attachLocalAnalyses,
 });
 
 
@@ -858,51 +869,21 @@ function ensureGameFingerprint(game) {
   return game.fingerprint;
 }
 
-let pulledForUserId = null;
-let pullingAccountGames = false;
-
-async function pullAccountGames() {
-  const userId = auth.getSession()?.userId;
-  if (!userId || !cloudGames.isAvailable()) {
-    pulledForUserId = null;
-    return;
+function applySessionGames() {
+  games = accountSession.games();
+  let next = games.reduce((acc, game) => Math.max(acc, Number(game.number) || 0), 0);
+  for (const game of games) {
+    if (!game.id) game.id = uid();
+    if (!game.number) game.number = ++next;
+    if (!game.patterns || typeof game.patterns !== "object") game.patterns = {};
+    ensureGameFingerprint(game);
   }
-  if (pullingAccountGames || pulledForUserId === userId) return;
-  pullingAccountGames = true;
-  const previous = games.slice();
-  const previousSelected = selectedId;
-  const previousAnchor = importAnchor;
-  try {
-    const result = await cloudGames.listGames();
-    if (!result.ok) {
-      showToast(result.message, true);
-      return;
-    }
-    for (const game of games) ensureGameFingerprint(game);
-    const merged = mergeLocalWithAccount(games, result.games);
-    let next = merged.reduce((acc, game) => Math.max(acc, Number(game.number) || 0), 0);
-    for (const game of merged) {
-      if (!game.id) game.id = uid();
-      if (!game.number) game.number = ++next;
-      if (!game.patterns || typeof game.patterns !== "object") game.patterns = {};
-      ensureGameFingerprint(game);
-    }
-    games = merged;
-    if (!games.some((game) => game.id === previousSelected)) selectedId = games[0]?.id ?? null;
-    if (games.length) importAnchor = buildImportAnchor();
-    persistSaved();
-    pulledForUserId = userId;
-    invalidateSansCache();
-    refreshOpeningFilterOptions();
-    renderAll();
-  } catch (_) {
-    games = previous;
-    selectedId = previousSelected;
-    importAnchor = previousAnchor;
-    showToast("Não foi possível carregar as partidas da conta. O histórico deste navegador continua intacto.", true);
-  } finally {
-    pullingAccountGames = false;
-  }
+  if (!games.some((game) => game.id === selectedId)) selectedId = games[0]?.id ?? null;
+  compareIds = new Set([...compareIds].filter((id) => games.some((game) => game.id === id)));
+  if (mode === "compare" && compareIds.size < 2) mode = "view";
+  invalidateSansCache();
+  refreshOpeningFilterOptions();
+  renderAll();
 }
 
 async function pushAccountGames() {
@@ -1673,11 +1654,6 @@ const accountPage = createAccountPage({
   escapeHtml,
   showToast,
 });
-auth.subscribe((session) => {
-  if (session?.userId) void pullAccountGames();
-  else pulledForUserId = null;
-});
-void auth.start();
 
 const homePage = createHomePage({
   getGames: () => games,
@@ -2089,6 +2065,16 @@ try {
 showPage(pageFromHash());
 paintLastChessComSync();
 renderAll();
+
+auth.subscribe((session) => {
+  if (session?.userId) void accountSession.load(session);
+  else accountSession.clear();
+});
+accountSession.subscribe((snap) => {
+  applySessionGames();
+  if (snap.status === "error" && snap.error) showToast(snap.error, true);
+});
+void auth.start();
 
 if (typeof OpeningBook !== "undefined" && OpeningBook.isReady() && games.length) {
   showToast(`Aberturas: ${openingsTagged}/${games.length} com ECO.`);

@@ -16,10 +16,10 @@ Não há linter. Depois de mexer em JS, confira a sintaxe:
 for f in js/*.js; do node --input-type=module --check < "$f" || echo "FALHOU: $f"; done
 ```
 
-O cliente de autenticação e o cliente das partidas da conta têm testes automatizados:
+O cliente de autenticação, o da sessão de partidas e o das partidas da conta têm testes automatizados:
 
 ```bash
-node --test tests/auth.test.mjs tests/cloud-games.test.mjs tests/store.test.mjs tests/account-copy.test.mjs
+node --test tests/auth.test.mjs tests/cloud-games.test.mjs tests/store.test.mjs tests/account-session.test.mjs tests/account-copy.test.mjs
 ```
 
 Não troque por `node --check arquivo.js`: sem `package.json`, ele aprova módulos com erro de sintaxe.
@@ -34,6 +34,7 @@ Depois abra a tela alterada no navegador, veja se o console está sem erros e, s
 - `js/auth.js`: cadastro, login, sessão e logout. Recebe URL, chave publicável e `createClient` por `deps`. Não importa `app.js`. Recusa chave secreta. Expõe `getClient()` e a sessão pode incluir `userId`.
 - `js/auth-config.js`: URL e chave publicável (`sb_publishable_...`) do Supabase. Nunca a chave secreta (`sb_secret_...`) nem a `service_role`.
 - `js/cloud-games.js`: listagem e upsert das partidas da conta (`createCloudGames({ getClient })`). Não importa `app.js`. Tabela `account_games` no Supabase, com RLS por `auth.uid()` e campo `source` da origem. Sem DELETE nesta entrega. `app.js` busca na sessão e, nesta versão, envia após sincronização Chess.com bem-sucedida (`ACCOUNT_PUSH_SOURCES`).
+- `js/account-session.js`: lista de trabalho da página. `createAccountSession(deps)` busca com `listGames`, anexa análises locais e esvazia ao sair. Status: `signed-out` | `loading` | `error` | `empty` | `ready`. Não importa `app.js`. A lista de trabalho é só o que veio do banco, em memória.
 - `js/store.js` e `js/studies.js`: persistência local (nick, âncora, preferências, análises por fingerprint e estudos). `loadStore` não devolve o array `games` do JSON como lista de trabalho; `saveStore` não grava essa lista e não apaga um `games` residual já presente.
 - `js/repertoire.js`: livro do explorador, montado a partir dos estudos.
 - `js/engine.js` e `js/openings.js`: scripts clássicos, não módulos. Expõem `StockfishClient` e `OpeningBook` em `window`.
