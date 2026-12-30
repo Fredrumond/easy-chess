@@ -1,6 +1,6 @@
 import { escapeHtml } from "./util.js?v=20261128";
 import { parseHeaders, playedAtFromParts, momentEnd } from "./pgn.js?v=20261219";
-import { gamesGateHtml } from "./account-session.js?v=20261230c";
+import { gamesGateHtml } from "./account-session.js?v=20261230f";
 
 export function createStatsPage(deps) {
   const { getGames, getGamesViewState, getMyName, myColor, outcomeForMe, onRetryGames } = deps;

@@ -86,6 +86,12 @@ function thenableQuery(result) {
     upsert() {
       return query;
     },
+    maybeSingle() {
+      return query;
+    },
+    eq() {
+      return query;
+    },
     then(onFulfilled, onRejected) {
       return Promise.resolve(result).then(onFulfilled, onRejected);
     },
@@ -93,9 +99,20 @@ function thenableQuery(result) {
   return query;
 }
 
-function createClientStub({ listPages = [[]], onUpsert, listError, upsertError, throwOnList, throwOnUpsert } = {}) {
+function createClientStub({
+  listPages = [[]],
+  onUpsert,
+  onUpdate,
+  listError,
+  upsertError,
+  updateError,
+  throwOnList,
+  throwOnUpsert,
+  throwOnUpdate,
+} = {}) {
   let listCalls = 0;
   const upserts = [];
+  const updates = [];
   return {
     from(table) {
       return {
@@ -119,11 +136,33 @@ function createClientStub({ listPages = [[]], onUpsert, listError, upsertError, 
           upserts.push({ table, rows, options });
           if (typeof onUpsert === "function") onUpsert({ table, rows, options });
           if (upsertError) return thenableQuery({ data: null, error: upsertError });
-          return thenableQuery({ data: rows, error: null });
+          const data = (Array.isArray(rows) ? rows : []).map((row, i) => ({
+            id: row.id || `id-${i}`,
+            user_id: row.user_id || USER_A,
+            ...row,
+            account_number: i + 1,
+            engine: null,
+            orientation: null,
+          }));
+          return thenableQuery({ data, error: null });
+        },
+        update(payload) {
+          const call = { table, payload, filter: null };
+          updates.push(call);
+          if (typeof onUpdate === "function") onUpdate(call);
+          return {
+            eq(column, value) {
+              call.filter = { column, value };
+              if (throwOnUpdate) throw throwOnUpdate;
+              if (updateError) return thenableQuery({ data: null, error: updateError });
+              return thenableQuery({ data: [{}], error: null });
+            },
+          };
         },
       };
     },
     upserts,
+    updates,
   };
 }
 
@@ -197,6 +236,40 @@ describe("listGames e upsertGames com cliente mockado", () => {
     assert.equal(seen[0].rows[0].fingerprint, "fp-0");
     assert.equal(Object.hasOwn(seen[0].rows[0], "patterns"), false);
     assert.equal(Object.hasOwn(seen[0].rows[0], "orientation"), false);
+    assert.equal(Object.hasOwn(seen[0].rows[0], "engine"), false);
+    assert.equal(Object.hasOwn(seen[0].rows[0], "account_number"), false);
+    assert.equal(first.games[0].number, 1);
+    assert.equal(Object.hasOwn(first.games[0], "engine"), false);
+    assert.equal(first.games[0].orientation, null);
+  });
+
+  it("saveGameAnalysis atualiza só engine e orientation daquele fingerprint", async () => {
+    const { cloud, client } = configured();
+    const engine = { 1: { klass: "best" } };
+    const result = await cloud.saveGameAnalysis({
+      fingerprint: "fp-local",
+      engine,
+      orientation: "black",
+    });
+    assert.equal(result.ok, true);
+    assert.equal(client.updates.length, 1);
+    assert.equal(client.updates[0].table, CLOUD_GAMES_TABLE);
+    assert.deepEqual(client.updates[0].payload, { engine, orientation: "black" });
+    assert.deepEqual(client.updates[0].filter, { column: "fingerprint", value: "fp-local" });
+    assert.equal(Object.hasOwn(client.updates[0].payload, "account_number"), false);
+    assert.equal(Object.hasOwn(client.updates[0].payload, "pgn"), false);
+  });
+
+  it("saveGameAnalysis em falha de rede devolve conexão sem PII", async () => {
+    const { cloud } = configured({ throwOnUpdate: new TypeError("Failed to fetch") });
+    const result = await cloud.saveGameAnalysis({
+      fingerprint: "fp-local",
+      engine: { 1: { klass: "best" } },
+      orientation: "white",
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.message, CLOUD_MESSAGES.connection);
+    assertSafeMessage(result);
   });
 
   it("erro de rede devolve mensagem de conexão sem PGN", async () => {
@@ -217,13 +290,18 @@ describe("listGames e upsertGames com cliente mockado", () => {
 });
 
 describe("mapeamento e fusão", () => {
-  it("toAccountRow omite patterns e orientation", () => {
-    const row = toAccountRow(localGame());
+  it("toAccountRow omite patterns, orientation, engine e account_number", () => {
+    const row = toAccountRow(
+      localGame({ engine: { 1: { klass: "best" } }, number: 12, account_number: 12 })
+    );
     assert.equal(row.fingerprint, "fp-local");
     assert.equal(row.played_on, "2026.12.01");
     assert.equal(row.source, CHESSCOM_SOURCE);
     assert.equal(Object.hasOwn(row, "patterns"), false);
     assert.equal(Object.hasOwn(row, "orientation"), false);
+    assert.equal(Object.hasOwn(row, "engine"), false);
+    assert.equal(Object.hasOwn(row, "account_number"), false);
+    assert.equal(Object.hasOwn(row, "number"), false);
     assert.equal(Object.hasOwn(row, "accountUserId"), false);
   });
 
@@ -234,7 +312,19 @@ describe("mapeamento e fusão", () => {
     assert.equal(game.source, CHESSCOM_SOURCE);
     assert.deepEqual(game.patterns, {});
     assert.equal(game.orientation, null);
+    assert.equal(Object.hasOwn(game, "engine"), false);
+    assert.equal(Object.hasOwn(game, "number"), false);
     assert.equal(game.accountUserId, USER_A);
+  });
+
+  it("fromAccountRow mapeia engine, orientation e account_number", () => {
+    const engine = { 1: { klass: "best" } };
+    const game = fromAccountRow(
+      accountRow({ engine, orientation: "black", account_number: 7 })
+    );
+    assert.equal(game.engine[1].klass, "best");
+    assert.equal(game.orientation, "black");
+    assert.equal(game.number, 7);
   });
 
   it("mapeamento preserva origem que não é chess.com", () => {

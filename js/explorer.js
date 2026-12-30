@@ -1,12 +1,12 @@
 import { copyPlainText, escapeHtml, formatDate } from "./util.js?v=20261128";
 import { getChess } from "./chess.js?v=20261128";
 import { renderBoard } from "./board.js?v=20261128";
-import { bookForColor, listRepertoire } from "./repertoire.js?v=20261128";
-import { createStudy, findStudyWithPosition, getStudy, notesAt, pathToPosition } from "./studies.js?v=20261128";
-import { gamesGateHtml } from "./account-session.js?v=20261230c";
+import { bookForColor, listRepertoire } from "./repertoire.js?v=20261230";
+import { createStudy, findStudyWithPosition, getStudy, notesAt, pathToPosition } from "./studies.js?v=20261230";
+import { gamesGateHtml } from "./account-session.js?v=20261230f";
 
 export function createExplorerPage(deps) {
-  const { getGames, getGamesViewState, getMyName, myColor, getGameSans, onOpenGame, onOpenStudy, showToast, onRetryGames } = deps;
+  const { getGames, getGamesViewState, getMyName, myColor, getGameSans, onOpenGame, onOpenStudy, showToast, onRetryGames, getStudiesStatus, persistStudy } = deps;
   let explorerOpen = false;
 let explorerColor = "white";
 let explorerChess = null;
@@ -495,8 +495,25 @@ function explorerStudy() {
     onOpenStudy(hit.study.id, hit.path);
     return;
   }
+  const status = typeof getStudiesStatus === "function" ? getStudiesStatus() : "";
+  if (status !== "ready" && status !== "empty") {
+    if (typeof showToast === "function") {
+      showToast(
+        status === "signed-out"
+          ? "Entre na conta para criar um estudo."
+          : "Não foi possível criar o estudo. Tente de novo.",
+        true
+      );
+    }
+    return;
+  }
   const sans = explorerSans();
   const study = createStudy({ name: explorerDefaultStudyName(sans), color: explorerColor, moves: sans });
+  if (typeof persistStudy === "function") {
+    void persistStudy(study).then((result) => {
+      if (result && result.ok === false && typeof showToast === "function") showToast(result.message, true);
+    });
+  }
   if (typeof showToast === "function") showToast("Estudo criado.");
   onOpenStudy(study.id, sans);
 }

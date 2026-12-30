@@ -1,16 +1,6 @@
 import { uid, escapeHtml, formatDate, readFileAsText } from "./util.js?v=20261128";
-import {
-  attachLocalAnalyses,
-  loadStore,
-  saveStore,
-  parseLastChessComSyncAt,
-  upsertLocalAnalysis,
-} from "./store.js?v=20261230";
 import { getChess } from "./chess.js?v=20261128";
 import {
-  normalizeAnchor,
-  playedAtFromParts,
-  momentEnd,
   canonicalGame,
   gameFingerprint,
   fingerprintStoredGame,
@@ -29,21 +19,29 @@ import { renderBoard } from "./board.js?v=20261128";
 import { createFeedback } from "./ui.js?v=20261224b";
 import { normUci, toWhite, whiteShare, uciToSan, terminalResult, formatEval } from "./eval.js?v=20261219";
 import { gradeAt, gradeLabel, gradeMark, reportHtml, plyFromChartClick } from "./report.js?v=20261219b";
-import { createStatsPage } from "./stats.js?v=20261230";
-import { createExplorerPage } from "./explorer.js?v=20261230";
-import { createStudyPage } from "./study.js?v=20261128";
+import { createStatsPage } from "./stats.js?v=20261230d";
+import { createExplorerPage } from "./explorer.js?v=20261230e";
+import { createStudyPage } from "./study.js?v=20261230b";
 import { createCompare } from "./compare.js?v=20261219";
-import { createHomePage } from "./home.js?v=20261230";
+import { createHomePage } from "./home.js?v=20261230d";
 import { createNav } from "./nav.js?v=20261128";
-import { createAuth } from "./auth.js?v=20261226f";
+import { createAuth } from "./auth.js?v=20261230b";
 import { supabaseUrl, supabasePublishableKey } from "./auth-config.js?v=20261226c";
-import { createAccountPage } from "./account.js?v=20261230";
-import { createAccountSession, gamesGateHtml } from "./account-session.js?v=20261230c";
+import { createAccountPage } from "./account.js?v=20261230c";
+import { createCloudCoach } from "./cloud-coach.js?v=20261230";
+import { coachApiUrl } from "./coach-config.js?v=20261230b";
+import { createCoach, isGameEngineComplete, COACH_MESSAGES } from "./coach.js?v=20261230b";
+import { momentView } from "./coach-moments.js?v=20261230";
+import { createCoachPanel } from "./coach-panel.js?v=20261230c";
+import { createAccountSession, gamesGateHtml, persistGameAnalysis } from "./account-session.js?v=20261230f";
 import {
   createCloudGames,
   commitNewAccountGames,
   isDuplicateFingerprint,
-} from "./cloud-games.js?v=20261230c";
+} from "./cloud-games.js?v=20261230d";
+import { createCloudPrefs } from "./cloud-prefs.js?v=20261230";
+import { createCloudStudies } from "./cloud-studies.js?v=20261230";
+import { createAccountStudies } from "./account-studies.js?v=20261230b";
 import {
   listArchives,
   listMonthGames,
@@ -93,10 +91,44 @@ const auth = createAuth({
 const cloudGames = createCloudGames({
   getClient: () => auth.getClient(),
 });
+const cloudPrefs = createCloudPrefs({
+  getClient: () => auth.getClient(),
+});
 const accountSession = createAccountSession({
   listGames: () => cloudGames.listGames(),
-  getAnalyses: () => gameAnalyses,
-  attachLocalAnalyses,
+  getPrefs: () => cloudPrefs.getPrefs(),
+  upsertPrefs: (prefs) => cloudPrefs.upsertPrefs(prefs),
+});
+const cloudStudies = createCloudStudies({
+  getClient: () => auth.getClient(),
+});
+const cloudCoach = createCloudCoach({
+  getClient: () => auth.getClient(),
+});
+const coach = createCoach({
+  apiUrl: coachApiUrl,
+  getCoachAnalysis: (fingerprint) => cloudCoach.getCoachAnalysis(fingerprint),
+  getAccessToken: () => auth.getAccessToken(),
+});
+const coachPanel = createCoachPanel({
+  coach,
+  apiUrl: coachApiUrl,
+  escapeHtml,
+  isEngineComplete: isGameEngineComplete,
+  messages: COACH_MESSAGES,
+  momentAt: momentView,
+  confirmRegenerate: () => confirm("Gerar a análise de novo? A nova substitui a atual."),
+  renderBoard,
+  orientationOf: (game) => myOrientation(game),
+  openPly(ply) {
+    goToPly(ply);
+    document.getElementById("board")?.scrollIntoView({ block: "center" });
+  },
+});
+const accountStudies = createAccountStudies({
+  listStudies: () => cloudStudies.listStudies(),
+  upsertStudy: (study) => cloudStudies.upsertStudy(study),
+  deleteStudy: (id) => cloudStudies.deleteStudy(id),
 });
 
 
@@ -114,42 +146,12 @@ let filters = {
 const sansCache = new Map(); // gameId -> string[]
 let divergeInfoCache = new Map(); // gameId -> info|null for current peer group
 
-let store = loadStore();
-let games = Array.isArray(store.games) ? store.games : [];
-let gameAnalyses = store.gameAnalyses && typeof store.gameAnalyses === "object" ? store.gameAnalyses : {};
-let myName = typeof store.myName === "string" ? store.myName.trim() : "";
+let games = [];
+let myName = "";
 const { myColor, outcomeForMe, myOrientation } = bindPlayer(() => myName);
-let compareMoveCount = store.compareMoveCount || 10; // quantos lances completos (1. e4 e5 = 1)
-let compareLockstep = store.compareLockstep !== false; // mover todas juntas
-let importAnchor = normalizeAnchor(store.importAnchor);
-let lastChessComSyncAt = parseLastChessComSyncAt(store.lastChessComSyncAt);
-
-// Garante números sequenciais em partidas antigas
-(function ensureNumbers() {
-  let changed = false;
-  let next = games.reduce((acc, g) => Math.max(acc, Number(g.number) || 0), 0);
-  games.forEach((g, i) => {
-    if (!g.patterns) {
-      g.patterns = {};
-      changed = true;
-    }
-    if (!g.number) {
-      g.number = ++next;
-      changed = true;
-    }
-    if (!g.fingerprint) {
-      try {
-        g.fingerprint = fingerprintStoredGame(g);
-        changed = true;
-      } catch (_) {}
-    }
-    // partidas duplicadas da migração: ordem estável pelo importedAt
-    if (g.number && games.filter((x) => x.number === g.number).length > 1) {
-      // leave as-is; user can clear
-    }
-  });
-  if (changed) persist();
-})();
+let compareMoveCount = 10; // quantos lances completos (1. e4 e5 = 1)
+let compareLockstep = true; // mover todas juntas
+let lastChessComSyncAt = null;
 
 let selectedId = games[0]?.id ?? null;
 let compareIds = new Set();
@@ -162,22 +164,37 @@ let lastMove = null;
 
 els.myName.value = myName;
 
-function persistAnalysesFromGames() {
-  for (const game of games) {
-    const fingerprint = typeof game?.fingerprint === "string" ? game.fingerprint.trim() : "";
-    if (!fingerprint) continue;
-    gameAnalyses = upsertLocalAnalysis(gameAnalyses, fingerprint, {
-      engine: game.engine,
-      patterns: game.patterns,
-      orientation: game.orientation,
-    });
-  }
+function applySessionPrefs(prefs) {
+  const next = prefs && typeof prefs === "object" ? prefs : {};
+  myName = typeof next.nick === "string" ? next.nick.trim() : "";
+  lastChessComSyncAt = typeof next.lastChessComSyncAt === "string" ? next.lastChessComSyncAt : null;
+  compareMoveCount = Number(next.compareMoveCount) > 0 ? Number(next.compareMoveCount) : 10;
+  compareLockstep = next.compareLockstep !== false;
+  if (els.myName) els.myName.value = myName;
+  paintLastChessComSync();
+}
+
+async function persistPrefs() {
+  if (!auth.getSession()?.userId) return { ok: false };
+  const result = await accountSession.savePrefs({
+    nick: myName,
+    lastChessComSyncAt,
+    compareMoveCount,
+    compareLockstep,
+  });
+  if (!result?.ok) showToast(result?.message || "Não foi possível guardar as preferências da conta. Tente de novo.", true);
+  return result;
+}
+
+async function persistAnalysis(game) {
+  if (!auth.getSession()?.userId || !game) return { ok: false };
+  const result = await persistGameAnalysis(game, (payload) => cloudGames.saveGameAnalysis(payload));
+  if (!result?.ok) showToast(result?.message || "Não foi possível guardar a análise na conta. Tente de novo.", true);
+  return result;
 }
 
 function persist() {
-  persistAnalysesFromGames();
-  store = { myName, compareMoveCount, compareLockstep, importAnchor, lastChessComSyncAt, gameAnalyses };
-  saveStore(store);
+  void persistPrefs();
 }
 
 function formatLastChessComSyncAt(iso) {
@@ -264,62 +281,6 @@ function getGameSans(game) {
 }
 
 
-function buildImportAnchor() {
-  let best = null;
-  const atBest = [];
-  const undated = [];
-  for (const game of games) {
-    const headers = parseHeaders(game.pgn || "");
-    const t = playedAtFromParts(
-      game.date || headers.Date || "",
-      game.endTime || momentEnd(headers)
-    );
-    if (t == null) {
-      undated.push(game);
-      continue;
-    }
-    if (best == null || t > best) {
-      best = t;
-      atBest.length = 0;
-      atBest.push(game);
-    } else if (t === best) {
-      atBest.push(game);
-    }
-  }
-  return {
-    t: best,
-    keys: [...new Set(atBest.map(fingerprintStoredGame))],
-    undated: [...new Set(undated.map(fingerprintStoredGame))],
-  };
-}
-
-function rememberImported(t, key) {
-  if (!importAnchor) importAnchor = { t: null, keys: [], undated: [] };
-  if (t == null) {
-    if (!importAnchor.undated.includes(key)) importAnchor.undated.push(key);
-    return;
-  }
-  if (importAnchor.t == null || t > importAnchor.t) {
-    importAnchor.t = t;
-    importAnchor.keys = [key];
-    return;
-  }
-  if (t === importAnchor.t && !importAnchor.keys.includes(key)) importAnchor.keys.push(key);
-}
-
-
-function nextGameNumber() {
-  const max = games.reduce((acc, g) => Math.max(acc, Number(g.number) || 0), 0);
-  return max + 1;
-}
-
-
-function enrichAllOpenings() {
-  games.forEach(enrichGameOpening);
-  persist();
-  refreshOpeningFilterOptions();
-}
-
 async function importPgnText(text, sourceName, stopOnError = true) {
   const userId = auth.getSession()?.userId;
   if (!userId) {
@@ -328,7 +289,6 @@ async function importPgnText(text, sourceName, stopOnError = true) {
   const chunks = splitPgnGames(text);
   let failed = 0;
   let skipped = 0;
-  let num = nextGameNumber();
   const known = accountSession.knownFingerprints();
   const batch = [];
 
@@ -355,7 +315,6 @@ async function importPgnText(text, sourceName, stopOnError = true) {
       known.add(key);
       const game = {
         id: uid(),
-        number: num++,
         pgn: storedPgn,
         white: canon.White,
         black: canon.Black,
@@ -397,7 +356,6 @@ async function importPgnText(text, sourceName, stopOnError = true) {
     return { added: 0, failed, skipped, error: committed.message };
   }
   accountSession.addGames(committed.games);
-  persist();
   return { added: committed.added, failed, skipped: skipped + committed.skipped };
 }
 
@@ -852,17 +810,6 @@ function setSyncStatus(text) {
   els.syncStatus.textContent = text || "";
 }
 
-function persistSaved() {
-  try {
-    persist();
-  } catch (err) {
-    if (err && (err.name === "QuotaExceededError" || err.code === 22)) {
-      throw new Error("O navegador ficou sem espaço. As partidas já gravadas continuam salvas.");
-    }
-    throw err;
-  }
-}
-
 function ensureGameFingerprint(game) {
   if (typeof game.fingerprint === "string" && game.fingerprint.trim()) return game.fingerprint;
   try {
@@ -875,10 +822,8 @@ function ensureGameFingerprint(game) {
 
 function applySessionGames() {
   games = accountSession.games();
-  let next = games.reduce((acc, game) => Math.max(acc, Number(game.number) || 0), 0);
   for (const game of games) {
     if (!game.id) game.id = uid();
-    if (!game.number) game.number = ++next;
     if (!game.patterns || typeof game.patterns !== "object") game.patterns = {};
     ensureGameFingerprint(game);
   }
@@ -935,7 +880,7 @@ async function syncChessCom() {
     return;
   }
   myName = username;
-  persist();
+  void persistPrefs();
 
   syncing = true;
   syncAbort = new AbortController();
@@ -1068,7 +1013,6 @@ async function importFiles(fileList) {
     return;
   }
   invalidateSansCache();
-  persist();
   refreshOpeningFilterOptions();
   selectedId = games[0].id;
   mode = "view";
@@ -1377,6 +1321,7 @@ function previewEngine() {
   const row = game.engine && game.engine[plyIndex];
   paintEval(row || null, myOrientation(game));
   paintEnginePanel(game, plyIndex);
+  coachPanel.sync(game, positions.length, positions);
 }
 
 function summarizeMove(ply, cur, prev) {
@@ -1502,7 +1447,7 @@ function startAnalysis() {
 
 function stopAnalysis() {
   cancelStudy();
-  persist();
+  void persistAnalysis(findGame(selectedId));
   previewEngine();
 }
 
@@ -1527,11 +1472,11 @@ async function runAnalysis(game, my) {
     if (!live() || (prevStep && prevStep.discarded)) break;
     const done = summarizeMove(i, step, prevStep);
     storeEngineRow(game, i, done);
-    if (i % 10 === 0) persist();
+    if (i % 10 === 0) void persistAnalysis(game);
     if (i === plyIndex) paintEval(done, myOrientation(game));
     paintEnginePanel(game, plyIndex);
   }
-  persist();
+  void persistAnalysis(game);
   if (my !== studyGen) return;
   analyzingId = null;
   if (mode === "view" && selectedId === game.id) previewEngine();
@@ -1632,6 +1577,7 @@ function renderViewer() {
         </div>
       </div>
       <div class="game-report" id="game-report"></div>
+      <div class="coach-panel" id="coach-panel"></div>
     </div>`;
 
   document.getElementById("engine-panel").addEventListener("click", (e) => {
@@ -1652,7 +1598,7 @@ function renderViewer() {
   document.getElementById("btn-end").onclick = () => goToPly(positions.length - 1);
   document.getElementById("btn-flip").onclick = () => {
     game.orientation = myOrientation(game) === "white" ? "black" : "white";
-    persist();
+    void persistAnalysis(game);
     updateViewerBoard();
     previewEngine();
   };
@@ -1665,6 +1611,7 @@ function renderViewer() {
   }
 
   goToPly(Math.min(plyIndex, positions.length - 1));
+  void coachPanel.mount(document.getElementById("coach-panel"), game, positions.length, positions);
 }
 
 
@@ -1725,6 +1672,8 @@ const explorerPage = createExplorerPage({
   },
   showToast,
   onRetryGames: retryAccountGames,
+  getStudiesStatus: () => accountStudies.status(),
+  persistStudy: (study) => accountStudies.persistStudy(study),
 });
 
 const studyPage = createStudyPage({
@@ -1733,6 +1682,12 @@ const studyPage = createStudyPage({
     navigate("explorer");
   },
   showToast,
+  getStudiesStatus: () => accountStudies.status(),
+  onRetryStudies() {
+    void accountStudies.retry();
+  },
+  persistStudy: (study) => accountStudies.persistStudy(study),
+  persistDelete: (id) => accountStudies.persistDelete(id),
 });
 
 const comparePage = createCompare({
@@ -1939,7 +1894,7 @@ els.selectNoneBtn.addEventListener("click", () => {
 
 els.myName.addEventListener("change", () => {
   myName = els.myName.value.trim();
-  persist();
+  void persistPrefs();
   refreshOpeningFilterOptions();
   explorerPage.invalidate();
   renderAll();
@@ -2082,14 +2037,8 @@ function applyOpeningsToGames() {
       console.error("ECO", err);
     }
   });
-  persist();
   refreshOpeningFilterOptions();
   return tagged;
-}
-
-if (!importAnchor && games.length) {
-  importAnchor = buildImportAnchor();
-  persist();
 }
 
 // Aberturas: aplica de forma síncrona se a base já estiver em memória
@@ -2107,12 +2056,23 @@ paintLastChessComSync();
 renderAll();
 
 auth.subscribe((session) => {
-  if (session?.userId) void accountSession.load(session);
-  else accountSession.clear();
+  if (session?.userId) {
+    void accountSession.load(session);
+    void accountStudies.load(session);
+  } else {
+    accountSession.clear();
+    accountStudies.clear();
+  }
+});
+accountStudies.subscribe(() => {
+  if (page === "study") studyPage.render();
+  if (explorerPage.isOpen()) explorerPage.render();
 });
 accountSession.subscribe((snap) => {
+  applySessionPrefs(snap.prefs);
   applySessionGames();
   if (snap.status === "error" && snap.error) showToast(snap.error, true);
+  else if (snap.prefsError) showToast(snap.prefsError, true);
 });
 void auth.start();
 

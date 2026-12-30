@@ -1006,6 +1006,101 @@ button.danger { color: var(--danger-ink); border-color: var(--danger-border); }
   align-items: stretch;
 }
 .game-report:empty { display: none; }
+
+.coach-panel {
+  width: min(100%, 760px);
+}
+.coach-panel:empty { display: none; }
+.coach-box {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.85rem 1rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.coach-box h3 {
+  font-size: 1rem;
+  font-weight: 650;
+  margin: 0;
+}
+.coach-box h4 {
+  font-size: 0.86rem;
+  font-weight: 650;
+  margin: 0 0 0.25rem;
+}
+.coach-box p { margin: 0; font-size: 0.88rem; line-height: 1.45; }
+.coach-disclaimer {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.coach-muted { color: var(--muted); font-size: 0.88rem; }
+.coach-again { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.coach-section { display: flex; flex-direction: column; gap: 0.25rem; }
+.coach-box .coach-headline { font-size: 1.05rem; font-weight: 650; line-height: 1.35; }
+.coach-moment {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 0.6rem 1rem;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--line);
+}
+.coach-moment.no-board { grid-template-columns: minmax(0, 1fr); }
+.coach-diagram .board-wrap { width: 100%; box-shadow: none; }
+.coach-box .coach-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.8rem;
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+}
+.coach-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 0.65em;
+  height: 0.65em;
+  margin-right: 0.35em;
+  border: 2px solid var(--good);
+}
+.coach-legend .bad::before { border-color: var(--bad); }
+.coach-moment-text { display: flex; flex-direction: column; align-items: flex-start; gap: 0.45rem; }
+.coach-moment-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
+.coach-move { font-weight: 700; }
+.coach-grade { font-size: 0.8rem; font-weight: 650; color: var(--muted); }
+.coach-grade.imprecisao { color: var(--grade-imprecisao); }
+.coach-grade.erro { color: var(--grade-erro); }
+.coach-grade.grave { color: var(--grade-grave); }
+.coach-grade.melhor { color: var(--grade-melhor); }
+.coach-box h5 { font-size: 0.92rem; font-weight: 650; margin: 0; }
+.coach-full summary { cursor: pointer; font-size: 0.88rem; }
+.coach-full .coach-section { margin-top: 0.75rem; }
+.coach-box .coach-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0;
+  list-style: none;
+}
+.coach-topics li {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--chip-ink);
+  font-size: 0.8rem;
+}
+.coach-box ul,
+.coach-box ol {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+@media (max-width: 720px) {
+  .coach-panel { width: min(100%, 492px); }
+  .coach-moment { grid-template-columns: minmax(0, 1fr); }
+  .coach-diagram { width: min(100%, 320px); margin: 0 auto; }
+}
 .rep-summary {
   flex: 0 0 300px;
   background: var(--panel);
