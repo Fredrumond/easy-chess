@@ -1,13 +1,13 @@
 # Easy Chess
 
-App estático que revisa partidas de xadrez no navegador: PGN, Chess.com, Stockfish, explorador e estudos de repertório. HTML, CSS e módulos ES puros. Não há build nem `package.json`. Ver, importar e sincronizar partidas exige conta conectada. Estudos e Como funciona continuam abertos sem login. As partidas ficam na conta; análises, estudos, nick e a última sincronização continuam no navegador. A lista de trabalho é só o que veio do banco, em memória. O Auth e a tabela de partidas do Supabase são o servidor desta entrega. O que está no repositório é o que vai para o ar.
+App estático que revisa partidas de xadrez no navegador: PGN, Chess.com, Stockfish, explorador e estudos de repertório. HTML, CSS e módulos ES puros. Não há bundler nem `package.json`. Ver, importar e sincronizar partidas exige conta conectada. Estudos e Como funciona continuam abertos sem login. As partidas ficam na conta; análises, estudos, nick e a última sincronização continuam no navegador. A lista de trabalho é só o que veio do banco, em memória. O Auth e a tabela de partidas do Supabase são o servidor desta entrega. Para o ar vai só o que `scripts/stage-site.sh` copia para `public/` (app, `LICENSE` e `_headers`). Docs, testes, migrations e workflows ficam de fora.
 
 Responda e escreva em português: interface, comentários, commits e PRs. Identificadores no código ficam em inglês.
 
 ## Rodar e verificar
 
 ```bash
-python3 -m http.server 8765   # abra http://localhost:8765 (file:// não funciona)
+python3 -m http.server 8765   # pasta do repositório, não public/; abra http://localhost:8765 (file:// não funciona)
 ```
 
 Não há linter. Depois de mexer em JS, confira a sintaxe:
@@ -39,6 +39,7 @@ Depois abra a tela alterada no navegador, veja se o console está sem erros e, s
 - `js/repertoire.js`: livro do explorador, montado a partir dos estudos.
 - `js/engine.js` e `js/openings.js`: scripts clássicos, não módulos. Expõem `StockfishClient` e `OpeningBook` em `window`.
 - `vendor/`: bibliotecas de terceiros (`chess.min.js`, Stockfish, `@supabase/supabase-js`). Não editar.
+- `scripts/stage-site.sh`: monta `public/` com o que vai para o ar. No dia a dia sirva a raiz do repositório, não `public/`.
 
 Código novo de tela vai no módulo dela. `app.js` já é grande: não o use como destino padrão.
 
@@ -58,7 +59,7 @@ O mesmo módulo com duas versões é carregado duas vezes. Em `studies.js`, que 
 
 **HTML montado em string.** Nomes, eventos, aberturas e notas vêm de PGN, API ou do usuário. Passe todos por `escapeHtml` antes de `innerHTML`.
 
-**Caminhos relativos.** O site roda em `/easy-chess/` no GitHub Pages. Use `./js/...`, nunca `/js/...`.
+**Caminhos relativos.** O site pode rodar na raiz (Railway) ou num subcaminho (`/easy-chess/` no Pages). Use `./js/...`, nunca `/js/...`.
 
 **Avaliação do motor.** O Stockfish responde do ponto de vista de quem joga. Converta com `toWhite` (`js/eval.js`) antes de exibir ou comparar.
 
@@ -69,7 +70,7 @@ O mesmo módulo com duas versões é carregado duas vezes. Em `studies.js`, que 
 ## Limites
 
 - Não adicione framework, bundler, dependência ou serviço externo sem o usuário pedir.
-- O repositório é público e o Pages publica a pasta inteira: nada de segredos ou dados pessoais. A chave publicável do Supabase pode ir no repo; `sb_secret_` e `service_role` são proibidas.
+- O repositório é público. Nada de segredos ou dados pessoais: a chave publicável do Supabase pode ir no repo; `sb_secret_` e `service_role` são proibidas. Não publique `docs/`, `supabase/`, `tests/` nem `.github/` no site.
 - O projeto é GPL-3.0. Código de terceiros precisa ter licença compatível.
 - Preserve alterações locais que não são suas. Commit, push, PR, merge e tag só quando o usuário pedir.
 
