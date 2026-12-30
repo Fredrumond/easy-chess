@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { attachLocalAnalyses } from "../js/store.js";
-import { createAccountSession, gamesViewState, SESSION_MESSAGES } from "../js/account-session.js";
+import { createAccountSession, gamesGateCopy, gamesViewState, SESSION_MESSAGES } from "../js/account-session.js";
 
 const USER_A = "11111111-1111-1111-1111-111111111111";
 const USER_B = "22222222-2222-2222-2222-222222222222";
@@ -40,6 +40,18 @@ function assertSafeError(message) {
   assert.equal(String(message).includes(EMAIL), false);
   assert.equal(String(message).toLowerCase().includes("senha"), false);
 }
+
+describe("gamesGateCopy", () => {
+  it("signed-out convida a entrar e empty aponta para Dados", () => {
+    const signedOut = gamesGateCopy("signed-out");
+    assert.equal(signedOut.href, "#/conta");
+    assert.match(signedOut.body, /Estudos/);
+    const empty = gamesGateCopy("empty");
+    assert.equal(empty.href, "#/dados");
+    assert.equal(gamesGateCopy("error").retry, true);
+    assert.equal(gamesGateCopy("ready"), null);
+  });
+});
 
 describe("gamesViewState", () => {
   it("cobre os cinco status", () => {

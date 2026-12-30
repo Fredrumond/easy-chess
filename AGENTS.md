@@ -1,6 +1,6 @@
 # Easy Chess
 
-App estático que revisa partidas de xadrez no navegador: PGN, Chess.com, Stockfish, explorador e estudos de repertório. HTML, CSS e módulos ES puros. Não há build nem `package.json`. O login com e-mail e senha é opcional e nenhuma tela exige conta. Com a conta conectada, as partidas ficam na conta (nesta versão entram as sincronizadas com o Chess.com). Análises, estudos, nick e a última sincronização continuam no navegador. A lista de partidas não é mais a lista de trabalho em `easy_chess_store_v2`. O Auth e a tabela de partidas do Supabase são o servidor desta entrega. O que está no repositório é o que vai para o ar.
+App estático que revisa partidas de xadrez no navegador: PGN, Chess.com, Stockfish, explorador e estudos de repertório. HTML, CSS e módulos ES puros. Não há build nem `package.json`. Ver, importar e sincronizar partidas exige conta conectada. Estudos e Como funciona continuam abertos sem login. As partidas ficam na conta; análises, estudos, nick e a última sincronização continuam no navegador. A lista de trabalho é só o que veio do banco, em memória. O Auth e a tabela de partidas do Supabase são o servidor desta entrega. O que está no repositório é o que vai para o ar.
 
 Responda e escreva em português: interface, comentários, commits e PRs. Identificadores no código ficam em inglês.
 

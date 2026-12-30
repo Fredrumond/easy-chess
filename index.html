@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Easy Chess</title>
-  <link rel="stylesheet" href="./css/app.css?v=20261226b" />
+  <link rel="stylesheet" href="./css/app.css?v=20261230" />
   <script>
     try {
       var theme = localStorage.getItem("easy-chess-theme");
@@ -115,7 +115,7 @@
           <div class="panel about-hero">
             <h2>Para que serve</h2>
             <p>O Easy Chess organiza as suas partidas. Você revisa cada lance com o motor e, no explorador, vê o que você jogou em cada posição.</p>
-            <p>O login é opcional e nenhuma tela exige conta. Com a conta conectada, as partidas ficam na conta e acompanham você em outro dispositivo. Nesta versão entram as sincronizadas com o Chess.com. Análises do motor, estudos e o nick continuam neste navegador.</p>
+            <p>Ver, importar e sincronizar partidas exige conta conectada. Estudos e Como funciona continuam abertos sem login. Toda partida importada fica na conta, inclusive o PGN com nomes de outras pessoas. Análises do motor, estudos e o nick continuam neste navegador.</p>
           </div>
 
           <h2 class="panel-label">O ciclo</h2>
@@ -123,7 +123,7 @@
             <li class="panel">
               <span class="about-step-n">1</span>
               <h3>O que você jogou</h3>
-              <p>Sincronize o seu usuário do Chess.com em Dados, ou importe um PGN do chess.com ou do lichess. Nesta versão, a sincronização com o Chess.com grava essas partidas na conta.</p>
+              <p>Sincronize o seu usuário do Chess.com em Dados, ou importe um PGN. As partidas novas são gravadas na conta e acompanham você em outro dispositivo.</p>
               <a href="#/partidas">Ver partidas</a>
             </li>
             <li class="panel">
@@ -167,7 +167,7 @@
             <a class="panel-row" href="#/partidas"><div><h3>Partidas</h3><p>Lista com filtros por linha de lances, cor, resultado, data e abertura. Revisão com motor e comparação entre partidas.</p></div></a>
             <a class="panel-row" href="#/estatisticas"><div><h3>Estatísticas</h3><p>Rating, resultados e desempenho por abertura.</p></div></a>
             <a class="panel-row" href="#/explorador"><div><h3>Explorador</h3><p>A árvore das suas partidas, com o que você jogou em cada posição.</p></div></a>
-            <a class="panel-row" href="#/conta"><div><h3>Conta</h3><p>Login opcional. Com a conta, as partidas acompanham você em outro dispositivo.</p></div></a>
+            <a class="panel-row" href="#/conta"><div><h3>Conta</h3><p>Necessária para ver, importar e sincronizar partidas. Estudos e Como funciona continuam abertos sem login.</p></div></a>
             <a class="panel-row" href="#/dados"><div><h3>Dados</h3><p>Seu nick, sincronização com o Chess.com e importação.</p></div></a>
           </div>
 
@@ -259,7 +259,8 @@
       </section>
 
       <section id="explorer-page" class="page" aria-label="Explorador de partidas">
-        <div class="explorer-wrap">
+        <div class="page-wrap" id="explorer-gate" hidden></div>
+        <div class="explorer-wrap" id="explorer-main">
           <div class="explorer-head">
             <div>
               <h2>Explorador de partidas</h2>
@@ -314,12 +315,13 @@
           </div>
 
           <h2 class="panel-label">Partidas</h2>
-          <div class="panel">
+          <p id="last-chesscom-sync" class="sync-stamp"></p>
+          <div id="data-games-gate"></div>
+          <div class="panel" id="data-games-actions" hidden>
             <div class="panel-row">
               <div>
                 <h3>Sincronizar Chess.com</h3>
-                <p>Baixa as partidas públicas desse nick. Só entra xadrez padrão, e só o que é mais novo que as partidas já salvas.</p>
-                <p id="last-chesscom-sync" class="sync-stamp"></p>
+                <p>Baixa as partidas públicas desse nick. Só entra xadrez padrão. A partida entra se ainda não estiver na conta.</p>
                 <p id="sync-status" hidden></p>
               </div>
               <button type="button" class="primary" id="btn-sync-chesscom">Sincronizar</button>
@@ -327,7 +329,7 @@
             <div class="panel-row">
               <div>
                 <h3>Importar PGN</h3>
-                <p>Só entram partidas mais novas que as já salvas. Também dá para arrastar o arquivo em qualquer lugar da tela.</p>
+                <p>Entram as partidas que ainda não estão na conta. Também dá para arrastar o arquivo em qualquer lugar da tela.</p>
               </div>
               <label class="btn" for="file-input">Importar PGN</label>
             </div>
@@ -339,17 +341,6 @@
               <button type="button" id="btn-export-pgn">Exportar PGN</button>
             </div>
           </div>
-
-          <h2 class="panel-label">Zona de perigo</h2>
-          <div class="panel danger-zone">
-            <div class="panel-row">
-              <div>
-                <h3>Apagar todas as partidas</h3>
-                <p>Remove a base salva neste navegador. As partidas da conta não saem por aqui.</p>
-              </div>
-              <button type="button" class="danger" id="btn-clear">Apagar tudo</button>
-            </div>
-          </div>
         </div>
       </section>
     </div>
@@ -359,6 +350,6 @@
 
   <div class="toast" id="toast" role="status"></div>
 
-  <script type="module" src="./js/app.js?v=20261230c"></script>
+  <script type="module" src="./js/app.js?v=20261230d"></script>
 </body>
 </html>

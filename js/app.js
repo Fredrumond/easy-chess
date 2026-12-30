@@ -29,16 +29,16 @@ import { renderBoard } from "./board.js?v=20261128";
 import { createFeedback } from "./ui.js?v=20261224b";
 import { normUci, toWhite, whiteShare, uciToSan, terminalResult, formatEval } from "./eval.js?v=20261219";
 import { gradeAt, gradeLabel, gradeMark, reportHtml, plyFromChartClick } from "./report.js?v=20261219b";
-import { createStatsPage } from "./stats.js?v=20261128";
-import { createExplorerPage } from "./explorer.js?v=20261128";
+import { createStatsPage } from "./stats.js?v=20261230";
+import { createExplorerPage } from "./explorer.js?v=20261230";
 import { createStudyPage } from "./study.js?v=20261128";
 import { createCompare } from "./compare.js?v=20261219";
-import { createHomePage } from "./home.js?v=20261224b";
+import { createHomePage } from "./home.js?v=20261230";
 import { createNav } from "./nav.js?v=20261128";
 import { createAuth } from "./auth.js?v=20261226f";
 import { supabaseUrl, supabasePublishableKey } from "./auth-config.js?v=20261226c";
-import { createAccountPage } from "./account.js?v=20261226g";
-import { createAccountSession } from "./account-session.js?v=20261230b";
+import { createAccountPage } from "./account.js?v=20261230";
+import { createAccountSession, gamesGateHtml } from "./account-session.js?v=20261230c";
 import {
   createCloudGames,
   commitNewAccountGames,
@@ -53,7 +53,6 @@ import {
 
 
 const els = {
-  clearBtn: document.getElementById("btn-clear"),
   exportPgnBtn: document.getElementById("btn-export-pgn"),
   compareBtn: document.getElementById("btn-compare"),
   selectAllBtn: document.getElementById("btn-select-all"),
@@ -122,7 +121,6 @@ let myName = typeof store.myName === "string" ? store.myName.trim() : "";
 const { myColor, outcomeForMe, myOrientation } = bindPlayer(() => myName);
 let compareMoveCount = store.compareMoveCount || 10; // quantos lances completos (1. e4 e5 = 1)
 let compareLockstep = store.compareLockstep !== false; // mover todas juntas
-// Partida mais recente já salva. Importações seguintes só entram se forem mais novas.
 let importAnchor = normalizeAnchor(store.importAnchor);
 let lastChessComSyncAt = parseLastChessComSyncAt(store.lastChessComSyncAt);
 
@@ -1126,6 +1124,15 @@ function syncGamesLayout() {
 
 function renderList() {
   paintFiltersBadge();
+  const status = accountSession.status();
+  if (status !== "ready") {
+    els.count.textContent = "0 partidas";
+    els.compareBtn.disabled = true;
+    els.compareBtn.classList.remove("active-mode");
+    els.compareBtn.textContent = "Comparar (0)";
+    els.list.innerHTML = `<li class="empty">${gamesGateHtml(status, escapeHtml)}</li>`;
+    return;
+  }
   const visible = filteredGames();
   const n = games.length;
   const v = visible.length;
@@ -1141,7 +1148,7 @@ function renderList() {
     mode === "compare" ? "Sair da comparação" : `Comparar (${compareIds.size})`;
 
   if (!n) {
-    els.list.innerHTML = `<li class="empty">Nenhuma partida salva.</li>`;
+    els.list.innerHTML = `<li class="empty">Nenhuma partida nesta conta.</li>`;
     return;
   }
   if (!v) {
@@ -1533,11 +1540,19 @@ async function runAnalysis(game, my) {
 function renderViewer() {
   const game = findGame(selectedId);
   if (!game) {
+    const status = accountSession.status();
+    if (status !== "ready") {
+      els.workspace.innerHTML = `
+        <div class="viewer empty-state" id="viewer">
+          ${gamesGateHtml(status, escapeHtml)}
+        </div>`;
+      return;
+    }
     els.workspace.innerHTML = `
       <div class="viewer empty-state" id="viewer">
         <div class="drop-zone" id="drop-zone">
           <p>Arraste um arquivo <strong>.pgn</strong> aqui</p>
-          <p style="margin-top:0.5rem;font-size:0.85rem">ou use <strong>Importar PGN</strong></p>
+          <p style="margin-top:0.5rem;font-size:0.85rem">ou use <strong>Importar PGN</strong> em Dados</p>
         </div>
       </div>`;
     bindDropZone(document.getElementById("drop-zone"));
@@ -1661,8 +1676,13 @@ const accountPage = createAccountPage({
   showToast,
 });
 
+function retryAccountGames() {
+  void accountSession.retry();
+}
+
 const homePage = createHomePage({
   getGames: () => games,
+  getGamesViewState: () => accountSession.status(),
   getMyName: () => myName,
   getLastChessComSyncAt: () => lastChessComSyncAt,
   myColor,
@@ -1676,17 +1696,21 @@ const homePage = createHomePage({
     navigate("data");
     syncChessCom();
   },
+  onRetryGames: retryAccountGames,
 });
 
 const statsPage = createStatsPage({
   getGames: () => games,
+  getGamesViewState: () => accountSession.status(),
   getMyName: () => myName,
   myColor,
   outcomeForMe,
+  onRetryGames: retryAccountGames,
 });
 
 const explorerPage = createExplorerPage({
   getGames: () => games,
+  getGamesViewState: () => accountSession.status(),
   getMyName: () => myName,
   myColor,
   getGameSans,
@@ -1700,6 +1724,7 @@ const explorerPage = createExplorerPage({
     studyPage.openAt(id, path);
   },
   showToast,
+  onRetryGames: retryAccountGames,
 });
 
 const studyPage = createStudyPage({
@@ -1771,6 +1796,7 @@ function showPage(next) {
   }
   if (next === "home") homePage.render();
   if (next === "account") accountPage.render();
+  if (next === "data") paintDataGamesGate();
   nav.setActive(next, PAGES[next].title);
   document.title = `${PAGES[next].title} · Easy Chess`;
   window.scrollTo(0, 0);
@@ -1784,6 +1810,21 @@ function navigate(next) {
 
 window.addEventListener("hashchange", () => showPage(pageFromHash()));
 
+function paintDataGamesGate() {
+  const gate = document.getElementById("data-games-gate");
+  const actions = document.getElementById("data-games-actions");
+  if (!gate || !actions) return;
+  if (auth.getSession()?.userId) {
+    gate.hidden = true;
+    gate.innerHTML = "";
+    actions.hidden = false;
+    return;
+  }
+  gate.hidden = false;
+  gate.innerHTML = gamesGateHtml("signed-out", escapeHtml);
+  actions.hidden = true;
+}
+
 function renderAll() {
   syncGamesLayout();
   renderList();
@@ -1791,9 +1832,10 @@ function renderAll() {
   else renderViewer();
   if (page === "home") homePage.render();
   if (page === "account") accountPage.render();
+  if (page === "data") paintDataGamesGate();
   if (statsPage.isOpen()) statsPage.render();
   if (explorerPage.isOpen()) explorerPage.render();
-  nav.setCount(games.length);
+  nav.setCount(accountSession.status() === "ready" ? games.length : 0);
   nav.setUser(myName);
   paintNickBanner();
 }
@@ -1895,27 +1937,6 @@ els.selectNoneBtn.addEventListener("click", () => {
   renderAll();
 });
 
-els.clearBtn.addEventListener("click", () => {
-  if (syncing) {
-    showToast("Espere a sincronização terminar.", true);
-    return;
-  }
-  if (!games.length) return;
-  if (!confirm("Apagar todas as partidas salvas neste navegador?")) return;
-  cancelStudy();
-  games = [];
-  importAnchor = null;
-  selectedId = null;
-  compareIds.clear();
-  comparePage.resetPly();
-  mode = "view";
-  explorerPage.resetLine();
-  persist();
-  invalidateSansCache();
-  renderAll();
-  showToast("Lista limpa.");
-});
-
 els.myName.addEventListener("change", () => {
   myName = els.myName.value.trim();
   persist();
@@ -1924,7 +1945,20 @@ els.myName.addEventListener("change", () => {
   renderAll();
 });
 
+els.workspace.addEventListener("click", (e) => {
+  const retry = e.target.closest("[data-retry-games]");
+  if (!retry) return;
+  e.preventDefault();
+  retryAccountGames();
+});
+
 els.list.addEventListener("click", (e) => {
+  const retry = e.target.closest("[data-retry-games]");
+  if (retry) {
+    e.preventDefault();
+    retryAccountGames();
+    return;
+  }
   const check = e.target.closest("input[data-compare]");
   if (check) {
     e.stopPropagation();

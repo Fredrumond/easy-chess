@@ -1,5 +1,6 @@
 import { escapeHtml, formatDate } from "./util.js?v=20261128";
 import { playedAtFromParts } from "./pgn.js?v=20261219";
+import { gamesGateHtml } from "./account-session.js?v=20261230c";
 
 const SHORTCUTS = [
   { page: "games", title: "Partidas", text: "Revise lance a lance e analise com o motor quando quiser." },
@@ -18,7 +19,7 @@ function formatLastChessComSyncAt(iso) {
 }
 
 export function createHomePage(deps) {
-  const { getGames, getMyName, getLastChessComSyncAt, myColor, outcomeForMe, onOpenGame, navigate, onSync } = deps;
+  const { getGames, getGamesViewState, getMyName, getLastChessComSyncAt, myColor, outcomeForMe, onOpenGame, navigate, onSync, onRetryGames } = deps;
   const root = document.getElementById("home-root");
 
   function syncStampHtml() {
@@ -60,6 +61,11 @@ export function createHomePage(deps) {
     const games = getGames();
     const name = getMyName();
     const greeting = name ? `Olá, ${escapeHtml(name)}` : "Olá";
+    const status = typeof getGamesViewState === "function" ? getGamesViewState() : "ready";
+    if (status !== "ready") {
+      root.innerHTML = `<h1 class="page-title">${greeting}</h1>${syncStampHtml()}${gamesGateHtml(status, escapeHtml)}`;
+      return;
+    }
     if (!games.length) {
       root.innerHTML = `<h1 class="page-title">${greeting}</h1>${syncStampHtml()}${emptyHtml()}`;
       return;
@@ -148,6 +154,12 @@ export function createHomePage(deps) {
   }
 
   root.addEventListener("click", (event) => {
+    const retry = event.target.closest("[data-retry-games]");
+    if (retry) {
+      event.preventDefault();
+      if (typeof onRetryGames === "function") onRetryGames();
+      return;
+    }
     const sync = event.target.closest("[data-sync]");
     if (sync) {
       event.preventDefault();

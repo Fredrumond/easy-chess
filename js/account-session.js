@@ -11,6 +11,49 @@ function failMessage(result) {
   return SAFE_MESSAGES.has(text) ? text : SESSION_MESSAGES.listFailed;
 }
 
+export function gamesGateCopy(status) {
+  if (status === "signed-out") {
+    return {
+      title: "Entre na conta para ver as partidas",
+      body: "Importar, sincronizar e revisar partidas exige conta conectada. Estudos e Como funciona continuam abertos.",
+      href: "#/conta",
+      link: "Entrar na conta",
+    };
+  }
+  if (status === "loading") {
+    return { title: "Carregando as partidas da conta…", body: "" };
+  }
+  if (status === "error") {
+    return {
+      title: "Não foi possível carregar as partidas.",
+      body: "Tente de novo.",
+      retry: true,
+    };
+  }
+  if (status === "empty") {
+    return {
+      title: "Nenhuma partida nesta conta",
+      body: "Sincronize o Chess.com ou importe um PGN em Dados.",
+      href: "#/dados",
+      link: "Abrir Dados",
+    };
+  }
+  return null;
+}
+
+export function gamesGateHtml(status, escapeHtml) {
+  const copy = gamesGateCopy(status);
+  if (!copy || typeof escapeHtml !== "function") return "";
+  const body = copy.body ? `<p>${escapeHtml(copy.body)}</p>` : "";
+  const link = copy.href
+    ? `<div class="home-empty-actions"><a class="btn" href="${escapeHtml(copy.href)}">${escapeHtml(copy.link)}</a></div>`
+    : "";
+  const retry = copy.retry
+    ? `<div class="home-empty-actions"><button type="button" class="primary" data-retry-games="1">Tentar de novo</button></div>`
+    : "";
+  return `<div class="home-empty">${copy.title ? `<h2>${escapeHtml(copy.title)}</h2>` : ""}${body}${link}${retry}</div>`;
+}
+
 export function gamesViewState({ session, loading, error, games } = {}) {
   const userId = typeof session?.userId === "string" ? session.userId.trim() : "";
   if (!userId) return "signed-out";

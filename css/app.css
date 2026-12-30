@@ -609,6 +609,13 @@ button.home-game:hover { background: var(--panel-2); }
   gap: 0.6rem;
   flex-wrap: wrap;
 }
+.game-list .home-empty {
+  padding: 0.85rem 0.4rem;
+  border: none;
+  text-align: left;
+}
+.game-list .home-empty h2 { font-size: 1rem; }
+#data-games-gate .home-empty { margin-bottom: 1rem; }
 
 .about-hero { padding: 1.1rem 1.2rem; }
 .about-hero h2 { font-size: 1.05rem; font-weight: 650; margin-bottom: 0.4rem; }
