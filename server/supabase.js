@@ -90,6 +90,25 @@ export async function fetchNick(env, accessToken, fetchFn = fetch) {
   return { ok: true, nick: asText(row?.nick).trim() };
 }
 
+export async function updateCoachRow(env, accessToken, id, body, fetchFn = fetch) {
+  const { fingerprint: _fingerprint, ...content } = body;
+  const url = restUrl(env, "account_coach_analyses", `id=eq.${encodeURIComponent(id)}`);
+  const response = await fetchFn(url, {
+    method: "PATCH",
+    headers: {
+      ...restHeaders(env, accessToken),
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify({ ...content, created_at: new Date().toISOString() }),
+  });
+  if (!response.ok) return { ok: false, status: response.status };
+  const rows = await readJson(response);
+  // Sem permissão, a RLS devolve lista vazia em vez de erro.
+  const row = Array.isArray(rows) ? rows[0] : null;
+  return row ? { ok: true, row } : { ok: false, status: 404 };
+}
+
 export async function insertCoachRow(env, accessToken, body, fetchFn = fetch) {
   const base = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
   const response = await fetchFn(`${base}/rest/v1/account_coach_analyses`, {

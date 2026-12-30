@@ -12,9 +12,11 @@ import {
   fetchCoachRow,
   fetchNick,
   insertCoachRow,
+  updateCoachRow,
 } from "./supabase.js";
 
 const FINGERPRINT_MAX = 200;
+export const ANALYSIS_VERSION = 2;
 
 function asText(value) {
   return value == null ? "" : String(value).trim();
@@ -33,7 +35,7 @@ function mapRow(row, reused) {
   };
 }
 
-export async function analyzeCoachRequest({ env, accessToken, fingerprint, fetchFn = fetch } = {}) {
+export async function analyzeCoachRequest({ env, accessToken, fingerprint, regenerate = false, fetchFn = fetch } = {}) {
   const key = asText(fingerprint);
   if (!key || key.length > FINGERPRINT_MAX) {
     return fail(400, ERROR_CLASS.validation, MESSAGES.fingerprint);
@@ -52,7 +54,7 @@ export async function analyzeCoachRequest({ env, accessToken, fingerprint, fetch
 
   const existing = await fetchCoachRow(env, accessToken, key, fetchFn);
   if (!existing.ok) return fail(502, ERROR_CLASS.generic, MESSAGES.generic);
-  if (existing.row) return mapRow(existing.row, true);
+  if (existing.row && !regenerate) return mapRow(existing.row, true);
 
   const loaded = await fetchAccountGame(env, accessToken, key, fetchFn);
   if (!loaded.ok) return fail(502, ERROR_CLASS.generic, MESSAGES.generic);
@@ -79,15 +81,26 @@ export async function analyzeCoachRequest({ env, accessToken, fingerprint, fetch
     return fail(422, ERROR_CLASS.validation, MESSAGES.validation);
   }
 
+  if (!asText(completion.json.analysis?.summary)) {
+    return fail(502, ERROR_CLASS.generic, MESSAGES.generic);
+  }
+
+  // Só entram os momentos que o motor escolheu, mesmo que o modelo acrescente outros.
+  const chosen = new Set(payload.key_moments.map((moment) => moment.ply));
+  const moments = Array.isArray(completion.json.critical_moments) ? completion.json.critical_moments : [];
+
   const row = toCoachRow({
     fingerprint: key,
-    analysis: completion.json.analysis,
+    analysis: { ...completion.json.analysis, version: ANALYSIS_VERSION },
     tacticalThemes: completion.json.tactical_themes,
-    criticalMoments: completion.json.critical_moments,
+    criticalMoments: moments.filter((moment) => chosen.has(Number(moment?.ply))),
     studyConcepts: completion.json.study_concepts,
     model: completion.model,
   });
-  const inserted = await insertCoachRow(env, accessToken, row, fetchFn);
-  if (!inserted.ok) return fail(502, ERROR_CLASS.generic, MESSAGES.generic);
-  return mapRow(inserted.row || { ...row, created_at: new Date().toISOString() }, false);
+  // A análise antiga só sai depois que a nova passou pelas conferências.
+  const saved = existing.row
+    ? await updateCoachRow(env, accessToken, existing.row.id, row, fetchFn)
+    : await insertCoachRow(env, accessToken, row, fetchFn);
+  if (!saved.ok) return fail(502, ERROR_CLASS.generic, MESSAGES.generic);
+  return mapRow(saved.row || { ...row, created_at: new Date().toISOString() }, false);
 }

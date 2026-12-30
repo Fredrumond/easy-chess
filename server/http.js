@@ -89,10 +89,12 @@ export function createCoachApp({ env = process.env, fetchFn = fetch } = {}) {
     if (req.method === "POST" && url.pathname === "/coach/analyze") {
       const startedAt = Date.now();
       let fingerprint = "";
+      let regenerate = false;
       try {
         const raw = await readBody(req);
         const parsed = raw ? JSON.parse(raw) : {};
         fingerprint = parsed?.fingerprint;
+        regenerate = parsed?.regenerate === true;
       } catch {
         const result = {
           ok: false,
@@ -110,6 +112,7 @@ export function createCoachApp({ env = process.env, fetchFn = fetch } = {}) {
           env,
           accessToken: bearerToken(req),
           fingerprint,
+          regenerate,
           fetchFn,
         });
         logResult(result, startedAt, { model: result.analysis?.model });

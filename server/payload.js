@@ -1,5 +1,8 @@
 import { engineRow } from "./engine.js";
-import { delimitPgn, extractSans } from "./pgn.js";
+import { evalWords, gradesOf, selectMoments } from "./moments.js";
+import { delimitPgn, endingOf, extractSans } from "./pgn.js";
+import { moveLabel, sanToPt } from "../js/coach-moments.js";
+import { gradeLabel } from "../js/report.js";
 
 function asText(value) {
   return value == null ? "" : String(value).trim();
@@ -34,28 +37,28 @@ export function skillHint(whiteElo, blackElo) {
 export function buildLlmPayload({ game, nick, engine } = {}) {
   const pgn = asText(game?.pgn);
   const sans = extractSans(pgn);
+  const focus = focusSide(nick, game?.white, game?.black);
+  const grades = gradesOf(sans, engine || {});
   const moves = [];
   for (let i = 0; i < sans.length; i += 1) {
     const ply = i + 1;
     const row = engineRow(engine, ply) || {};
     moves.push({
-      ply,
-      played: sans[i],
-      eval: row.wmate != null && row.wmate !== 0 ? `M${row.wmate}` : row.wcp,
-      best: row.best || null,
-      loss: row.loss ?? null,
-      klass: row.klass || null,
+      move: moveLabel(ply, sans[i]),
+      position: evalWords(row),
+      grade: gradeLabel(grades[ply]) || null,
+      best: row.best && row.best !== sans[i] ? sanToPt(row.best) : null,
     });
   }
-  const start = engineRow(engine, 0) || {};
   return {
-    focus: focusSide(nick, game?.white, game?.black),
+    focus,
     skill: skillHint(game?.whiteElo || game?.white_elo, game?.blackElo || game?.black_elo),
     opening: {
       eco: asText(game?.eco),
       name: asText(game?.opening),
     },
-    startEval: start.wmate != null && start.wmate !== 0 ? `M${start.wmate}` : start.wcp ?? null,
+    ending: endingOf(pgn),
+    key_moments: selectMoments({ sans, engine: engine || {}, focus }),
     moves,
     pgn: delimitPgn(pgn),
   };

@@ -13,19 +13,21 @@ Validar, com partidas reais e gasto baixo, se a análise do treinador ajuda o jo
 ### Dentro do MVP
 
 - Pedir a análise do treinador em uma partida da conta que o Stockfish já analisou por inteiro. Nada é gerado sem o pedido do usuário.
-- Entregar um texto em português, com estas partes:
-  1. Resumo da partida.
-  2. Abertura e seus princípios.
-  3. Planos estratégicos de cada jogador.
-  4. Temas táticos, separando o que foi executado do que foi só possibilidade.
-  5. Momentos críticos: o que houve, por que importa, alternativa e princípio a aprender.
-  6. Evolução por fases.
-  7. Avaliação individual de brancas e pretas, sem nota arbitrária.
-  8. Três principais aprendizados.
-  9. Plano de estudo.
-- Separar as responsabilidades: avaliação, melhor lance e perda vêm do Stockfish; o LLM só explica e não cria avaliação numérica.
+- Entregar um texto curto em português, em tom de conversa com o aluno, com estas partes:
+  1. A partida em uma frase e um resumo de poucas linhas.
+  2. Momentos-chave, no máximo cinco: o que houve, o que era melhor e a lição.
+  3. Abertura.
+  4. Plano de cada lado.
+  5. O que funcionou.
+  6. Três lições.
+  7. O que treinar.
+- Mostrar em cada momento-chave um diagrama da posição antes do lance, com o lance jogado e o melhor lance marcados, e um atalho para abrir o lance no tabuleiro da partida.
+- Escrever para uma pessoa ler: vantagem e erro em palavras, sem número do motor no texto, e lance pela numeração da partida (12. Cf3), nunca pelo meio-lance.
+- Mostrar as análises já guardadas no formato antigo também com os diagramas.
+- Separar as responsabilidades: avaliação, melhor lance, perda e a escolha dos momentos-chave vêm do Stockfish; o LLM só explica e não cria avaliação.
 - Conferir, antes de mostrar, se os lances citados como jogados existem na partida.
 - Guardar na conta uma análise por partida, com o texto, os temas táticos, os momentos críticos, os conceitos a estudar, o modelo usado e a data. Reabrir não gera novo custo.
+- Gerar de novo uma análise pronta, com confirmação. A nova substitui a atual só depois de pronta e conferida; se falhar, a atual continua. Cada pedido gera novo custo, limitado pelo teto mensal.
 - Usar o `deepseek/deepseek-v4.1-flash-1214`, com a possibilidade de trocar o modelo por configuração, sem mudar o app.
 - Liberar só para contas escolhidas e aplicar um teto de gasto mensal.
 - Mostrar os estados: sem análise, gerando, pronta e falha com nova tentativa.
@@ -35,7 +37,7 @@ Validar, com partidas reais e gasto baixo, se a análise do treinador ajuda o jo
 ### Fora do MVP
 
 - Abrir para todas as contas e criar limite por conta.
-- Gerar de novo ou apagar uma análise pronta.
+- Apagar uma análise pronta ou guardar as versões anteriores.
 - Variações alternativas do motor.
 - Telas de estatísticas e indicadores de evolução. O MVP só guarda os dados que elas vão usar.
 - Conversa com o treinador, análise automática ou em lote e análise que cruza partidas.
@@ -59,6 +61,7 @@ Validar, com partidas reais e gasto baixo, se a análise do treinador ajuda o jo
 - O foco dos aprendizados é o lado do usuário, definido pelo nick. Sem nick reconhecido, valem os dois lados.
 - O texto usa notação em português (Cf3). A lista de lances do app continua em inglês (Nf3), e essa diferença ficará visível.
 - O prompt enviado no pedido é o ponto de partida e será ajustado durante a validação.
+- **Primeiro ajuste (30/12/2026):** na primeira partida real, o texto com nove partes ficou travado e difícil de entender: repetia os números do motor, recontava os mesmos lances em várias partes, tratava meio-lance como lance e não tinha diagrama. O escopo acima já reflete a correção.
 
 ### Modelo e custo
 

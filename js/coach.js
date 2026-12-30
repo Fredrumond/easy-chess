@@ -85,7 +85,7 @@ export function createCoach(deps = {}) {
     return { ok: true, analysis: result.analysis || null };
   }
 
-  async function requestAnalysis(fingerprint) {
+  async function requestAnalysis(fingerprint, { regenerate = false } = {}) {
     if (!isConfigured()) {
       return { ok: false, message: COACH_MESSAGES.unavailable, code: "unavailable" };
     }
@@ -105,7 +105,7 @@ export function createCoach(deps = {}) {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ fingerprint: key }),
+        body: JSON.stringify(regenerate ? { fingerprint: key, regenerate: true } : { fingerprint: key }),
       });
       let body = null;
       try {

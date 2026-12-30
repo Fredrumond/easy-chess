@@ -23,8 +23,20 @@ export function plyCountOf(pgn) {
   return extractSans(pgn).length + 1;
 }
 
+// Termination, Link e afins trazem o nick dos jogadores: só estes cabeçalhos saem do serviço.
+const SAFE_HEADERS = new Set(["White", "Black", "Result", "WhiteElo", "BlackElo", "ECO", "TimeControl"]);
+
+export function endingOf(pgn) {
+  const text = /\[Termination\s+"([^"]*)"\]/i.exec(String(pgn || ""))?.[1] || "";
+  if (/checkmate|xeque-?mate/i.test(text)) return "xeque-mate";
+  if (/resign|desist|abandon/i.test(text)) return "desistência";
+  if (/\btime\b|tempo/i.test(text)) return "tempo esgotado";
+  return null;
+}
+
 export function anonymizePgn(pgn) {
   return String(pgn || "")
+    .replace(/^\s*\[(\w+)\s+"[^"]*"\][ \t]*\r?\n?/gm, (line, name) => (SAFE_HEADERS.has(name) ? line : ""))
     .replace(/(\[White\s+")[^"]*("\])/i, "$1Brancas$2")
     .replace(/(\[Black\s+")[^"]*("\])/i, "$1Pretas$2");
 }

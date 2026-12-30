@@ -1,8 +1,8 @@
+import { sanToPt } from "../js/coach-moments.js";
 import { extractSans } from "./pgn.js";
 
 const CASTLE_LONG = /^(o-o-o|0-0-0)$/i;
 const CASTLE_SHORT = /^(o-o|0-0)$/i;
-const EN_TO_PT = { N: "C", R: "T", Q: "D", K: "R" };
 
 export function stripSanMarks(san) {
   return String(san || "")
@@ -13,13 +13,10 @@ export function stripSanMarks(san) {
 }
 
 export function toPortugueseSan(englishSan) {
-  let san = stripSanMarks(englishSan);
+  const san = stripSanMarks(englishSan);
   if (CASTLE_LONG.test(san)) return "O-O-O";
   if (CASTLE_SHORT.test(san)) return "O-O";
-  san = san.replace(/=Q/gi, "=D").replace(/=R/gi, "=T").replace(/=N/gi, "=C");
-  const first = san.charAt(0);
-  if (EN_TO_PT[first]) return EN_TO_PT[first] + san.slice(1);
-  return san;
+  return sanToPt(san);
 }
 
 export function sansEquivalent(cited, englishSan) {

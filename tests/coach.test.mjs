@@ -7,7 +7,13 @@ import {
   isGameEngineComplete,
   mapCoachHttpError,
 } from "../js/coach.js";
+import vm from "node:vm";
+import { readFileSync } from "node:fs";
+import { momentView } from "../js/coach-moments.js";
+import { buildPositions } from "../js/game.js";
 import { AI_DISCLAIMER, coachReadyHtml, createCoachPanel } from "../js/coach-panel.js";
+
+vm.runInThisContext(readFileSync(new URL("../vendor/chess.min.js", import.meta.url), "utf8"));
 
 const FINGERPRINT = "fp-coach";
 const PGN = "1. e4 e5 *";
@@ -214,6 +220,134 @@ describe("HTML do treinador", () => {
     assert.match(html, /&lt;img src=x&gt;/);
     assert.match(html, /&lt;b&gt;x&lt;\/b&gt;/);
     assert.match(html, new RegExp(AI_DISCLAIMER));
+  });
+});
+
+describe("gerar de novo", () => {
+  function panelWith(result, extra = {}) {
+    const calls = [];
+    const root = fakeRoot();
+    const panel = createCoachPanel({
+      apiUrl: "http://localhost:8787",
+      escapeHtml,
+      isEngineComplete: () => true,
+      coach: {
+        getAnalysis: async () => ({ ok: true, analysis: { analysis: { summary: "antiga" } } }),
+        requestAnalysis: async (key, options) => {
+          calls.push({ key, options, during: root.innerHTML });
+          return result;
+        },
+      },
+      ...extra,
+    });
+    return { panel, root, calls };
+  }
+
+  it("mostra a nova e pede com regenerate", async () => {
+    const { panel, root, calls } = panelWith({ ok: true, analysis: { analysis: { summary: "nova" } } });
+    await panel.mount(root, { fingerprint: FINGERPRINT }, 3);
+    assert.match(root.innerHTML, /Gerar de novo/);
+    const pending = panel.regenerate();
+    assert.match(root.innerHTML, /antiga/);
+    assert.match(root.innerHTML, /Gerando…/);
+    await pending;
+    assert.deepEqual(calls[0].options, { regenerate: true });
+    assert.match(root.innerHTML, /nova/);
+    assert.equal(root.innerHTML.includes("antiga"), false);
+  });
+
+  it("falha mantém a atual e avisa; sem confirmação não pede", async () => {
+    const failed = panelWith({ ok: false, message: "Falhou aqui." });
+    await failed.panel.mount(failed.root, { fingerprint: FINGERPRINT }, 3);
+    await failed.panel.regenerate();
+    assert.match(failed.root.innerHTML, /antiga/);
+    assert.match(failed.root.innerHTML, /Falhou aqui\./);
+    const refused = panelWith({ ok: true }, { confirmRegenerate: () => false });
+    await refused.panel.mount(refused.root, { fingerprint: FINGERPRINT }, 3);
+    await refused.panel.regenerate();
+    assert.equal(refused.calls.length, 0);
+  });
+
+  it("voltar à partida durante a regeração mostra a atual e depois a nova", async () => {
+    let release;
+    const { panel, root } = panelWith(null, {
+      coach: {
+        getAnalysis: async () => ({ ok: true, analysis: { analysis: { summary: "antiga" } } }),
+        requestAnalysis: () => new Promise((resolve) => (release = resolve)),
+      },
+    });
+    await panel.mount(root, { fingerprint: "a" }, 3);
+    const pending = panel.regenerate();
+    await panel.mount(root, { fingerprint: "b" }, 3);
+    const back = panel.mount(root, { fingerprint: "a" }, 3);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.match(root.innerHTML, /antiga/);
+    assert.match(root.innerHTML, /Gerando…/);
+    release({ ok: true, analysis: { analysis: { summary: "nova" } } });
+    await Promise.all([pending, back]);
+    assert.match(root.innerHTML, /nova/);
+  });
+});
+
+describe("momentos com diagrama", () => {
+  const game = {
+    engine: {
+      2: { wcp: 25, played: "e5", best: "e5" },
+      3: { wcp: -80, played: "Qh5", best: "Nf3" },
+      4: { wcp: 500, played: "Ke7", best: "Nc6" },
+    },
+  };
+  const positions = buildPositions("1. e4 e5 2. Qh5 Ke7 *");
+
+  it("mostra a posição antes do lance, com jogado e melhor marcados", () => {
+    const view = momentView(game, positions, 4);
+    assert.equal(view.label, "2... Re7");
+    assert.equal(view.fen, positions[3].fen);
+    assert.deepEqual(view.marks, { bad: { from: "e8", to: "e7" }, good: { from: "b8", to: "c6" } });
+    assert.equal(view.gradeLabel, "Erro grave");
+    assert.equal(momentView(game, positions, 9), null);
+  });
+
+  it("texto novo mostra título, melhor e lição; o antigo fica recolhido", () => {
+    const moment = { ply: 4, played: "Re7", title: "Rei no caminho", what: "O rei saiu.", better: "Cc6 defende.", lesson: "Olhe os xeques." };
+    const views = [momentView(game, positions, 4)];
+    const html = coachReadyHtml(
+      { analysis: { version: 2, headline: "Rei exposto", summary: "Curto", lessons: ["Uma", "Duas"] }, criticalMoments: [moment] },
+      escapeHtml,
+      views
+    );
+    assert.match(html, /data-coach-board="0"/);
+    assert.match(html, /2\.\.\. Re7/);
+    assert.match(html, /Melhor: Cc6/);
+    assert.match(html, /<li>Uma<\/li><li>Duas<\/li>/);
+    assert.equal(html.includes("<details"), false);
+    const old = coachReadyHtml(
+      { analysis: { summary: "Resumo", phases: "Longo" }, criticalMoments: [{ ply: 4, played: "Re7", note: "nota" }] },
+      escapeHtml,
+      views
+    );
+    assert.match(old, /<details[\s\S]*Longo/);
+    assert.equal(old.includes("Lance 4"), false);
+  });
+
+  it("resultado que chega depois de abrir outra partida não aparece nela", async () => {
+    const root = fakeRoot();
+    let release;
+    const panel = createCoachPanel({
+      apiUrl: "http://localhost:8787",
+      escapeHtml,
+      isEngineComplete: () => true,
+      coach: {
+        getAnalysis: async () => ({ ok: true, analysis: null }),
+        requestAnalysis: () => new Promise((resolve) => (release = resolve)),
+      },
+    });
+    await panel.mount(root, { fingerprint: "a" }, 3);
+    const pending = panel.request();
+    await panel.mount(root, { fingerprint: "b" }, 3);
+    release({ ok: true, analysis: { analysis: { summary: "da partida a" } } });
+    await pending;
+    assert.equal(root.innerHTML.includes("da partida a"), false);
   });
 });
 

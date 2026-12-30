@@ -29,9 +29,10 @@ import { createAuth } from "./auth.js?v=20261230b";
 import { supabaseUrl, supabasePublishableKey } from "./auth-config.js?v=20261226c";
 import { createAccountPage } from "./account.js?v=20261230c";
 import { createCloudCoach } from "./cloud-coach.js?v=20261230";
-import { coachApiUrl } from "./coach-config.js?v=20261230";
-import { createCoach, isGameEngineComplete, COACH_MESSAGES } from "./coach.js?v=20261230";
-import { createCoachPanel } from "./coach-panel.js?v=20261230";
+import { coachApiUrl } from "./coach-config.js?v=20261230b";
+import { createCoach, isGameEngineComplete, COACH_MESSAGES } from "./coach.js?v=20261230b";
+import { momentView } from "./coach-moments.js?v=20261230";
+import { createCoachPanel } from "./coach-panel.js?v=20261230c";
 import { createAccountSession, gamesGateHtml, persistGameAnalysis } from "./account-session.js?v=20261230f";
 import {
   createCloudGames,
@@ -115,6 +116,14 @@ const coachPanel = createCoachPanel({
   escapeHtml,
   isEngineComplete: isGameEngineComplete,
   messages: COACH_MESSAGES,
+  momentAt: momentView,
+  confirmRegenerate: () => confirm("Gerar a análise de novo? A nova substitui a atual."),
+  renderBoard,
+  orientationOf: (game) => myOrientation(game),
+  openPly(ply) {
+    goToPly(ply);
+    document.getElementById("board")?.scrollIntoView({ block: "center" });
+  },
 });
 const accountStudies = createAccountStudies({
   listStudies: () => cloudStudies.listStudies(),
@@ -1312,7 +1321,7 @@ function previewEngine() {
   const row = game.engine && game.engine[plyIndex];
   paintEval(row || null, myOrientation(game));
   paintEnginePanel(game, plyIndex);
-  coachPanel.sync(game, positions.length);
+  coachPanel.sync(game, positions.length, positions);
 }
 
 function summarizeMove(ply, cur, prev) {
@@ -1602,7 +1611,7 @@ function renderViewer() {
   }
 
   goToPly(Math.min(plyIndex, positions.length - 1));
-  void coachPanel.mount(document.getElementById("coach-panel"), game, positions.length);
+  void coachPanel.mount(document.getElementById("coach-panel"), game, positions.length, positions);
 }
 
 

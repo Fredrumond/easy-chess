@@ -6,6 +6,8 @@ Ver partidas e estudos exige conta conectada. Como funciona continua aberto sem 
 
 Sirva a pasta com `python3 -m http.server 8765` e abra http://localhost:8765
 
+Para o treinador em local: copie `server/.env.example` para `server/.env`, preencha as variáveis e rode `node server/index.js`. Em localhost o app já aponta para `http://localhost:8787`.
+
 Entre na conta, informe o nick como no PGN em Dados e sincronize o Chess.com, ou arraste um arquivo `.pgn`.
 
 O motor é Stockfish 19 lite. Este projeto é GNU GPL-3.0 — veja `LICENSE`.
@@ -18,14 +20,17 @@ O que sobe é só o conteúdo de `public/`, montado por `scripts/stage-site.sh`:
 
 ### Railway
 
+O projeto no Railway precisa de **dois serviços** no mesmo repositório. Um só Website não sobe a API do treinador.
+
 1. Em [railway.com/new](https://railway.com/new), escolha **Website** e conecte este repositório.
 2. Produção na branch `main`. Ative *PR environments* se quiser preview.
-3. No serviço, em Settings:
+3. No serviço do site, em Settings:
    - **Build command:** `sh scripts/stage-site.sh`
    - **Output directory:** `public`
    - **Website type:** Static site
    - Sem start command (senão vira container e deixa de ser grátis)
 4. Depois do primeiro deploy, acrescente a URL em *Site URL* e *Redirect URLs* no Auth do Supabase.
+5. Crie o segundo serviço (API do treinador) como abaixo. Sem ele o site continua no ar, e o botão do treinador não aparece.
 
 Se tiver domínio próprio, acrescente em Networking e lance já nele.
 
@@ -33,18 +38,21 @@ Para conferir o pacote localmente: `sh scripts/stage-site.sh` e sirva `public/` 
 
 ### API do treinador (segundo serviço)
 
-Container Node no mesmo projeto Railway, outro serviço, a partir do mesmo repositório. Não é Website estático.
+Container Node no mesmo projeto Railway, outro serviço, a partir do mesmo repositório. Não é Website estático. O Railway não cria este serviço sozinho: ele precisa existir no projeto, ligado a este repositório, com start command.
 
-1. Crie um serviço **com start command** `node server/index.js` (não use o output `public/`).
-2. Variáveis (nomes em `server/.env.example`; sem colar segredos no repositório):
+1. No mesmo projeto do Website, crie um serviço **Empty** / container (não Website).
+2. Conecte o mesmo repositório `Fredrumond/easy-chess`, branch `main`.
+3. Start command: `node server/index.js`. Não use o output `public/` e não rode `scripts/stage-site.sh` neste serviço.
+4. Gere um domínio público e copie a URL HTTPS para `js/coach-config.js` (`coachApiUrl`) no deploy de produção. Em localhost o app usa `http://localhost:8787`.
+5. Variáveis (nomes em `server/.env.example`; sem colar segredos no repositório):
    - `PORT` — o Railway preenche
    - `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` — as mesmas do site (chave publicável, nunca `sb_secret_` / `service_role`)
    - `COACH_ALLOWED_USER_IDS` — UUID da conta, separados por vírgula
-   - `COACH_CORS_ORIGINS` — `http://localhost:8765` e a URL do site
+   - `COACH_CORS_ORIGINS` — origens locais (`http://localhost:8765`, `http://localhost:8766`) e a URL do site
    - `OPENROUTER_API_KEY` — chave **só** deste serviço, com teto de crédito no painel da OpenRouter; não reutilize o segredo `OPENROUTER_API_KEY` da revisão de PRs no GitHub Actions
    - `OPENROUTER_MODEL` — opcional; padrão `deepseek/deepseek-v4.1-flash-1214`
-3. A espera do `POST /coach/analyze` pode ser de minutos. Confira `GET /health`.
-4. Local: `node server/index.js` (porta 8787 se `PORT` estiver vazio).
+6. A espera do `POST /coach/analyze` pode ser de minutos. Confira `GET /health`.
+7. Local: copie `server/.env.example` para `server/.env` e rode `node server/index.js` (porta 8787 se `PORT` estiver vazio). O processo lê `server/.env` se o arquivo existir.
 
 O Website não depende deste container: se a API cair, o restante do app continua.
 
