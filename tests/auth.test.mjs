@@ -250,6 +250,28 @@ describe("subscribe e start", () => {
     assert.equal(seen[1]?.email, EMAIL);
   });
 
+  it("TOKEN_REFRESHED da mesma conta não notifica de novo", async () => {
+    let onChange = null;
+    const auth = configured({
+      async getSession() {
+        return { data: { session: sessionOf(EMAIL) }, error: null };
+      },
+      onAuthStateChange(cb) {
+        onChange = cb;
+      },
+    });
+    const seen = [];
+    auth.subscribe((current) => seen.push(current?.userId ?? null));
+    await auth.start();
+    const afterStart = seen.length;
+    assert.equal(seen[afterStart - 1], USER_ID);
+    onChange("TOKEN_REFRESHED", sessionOf(EMAIL));
+    onChange("INITIAL_SESSION", sessionOf(EMAIL));
+    assert.equal(seen.length, afterStart);
+    onChange("SIGNED_OUT", null);
+    assert.equal(seen[seen.length - 1], null);
+  });
+
   it("start restaura sessão persistida e não lança se getSession rejeitar", async () => {
     const restored = configured({
       async getSession() {

@@ -4,7 +4,6 @@ import { renderBoard } from "./board.js?v=20261128";
 import {
   addMove,
   cutAt,
-  deleteStudy,
   getStudy,
   listStudies,
   nextMoves,
@@ -12,10 +11,11 @@ import {
   promote,
   setNote,
   updateStudy,
-} from "./studies.js?v=20261128";
+} from "./studies.js?v=20261230";
+import { studiesGateHtml } from "./account-studies.js?v=20261230b";
 
 export function createStudyPage(deps) {
-  const { onOpenExplorer, showToast } = deps;
+  const { onOpenExplorer, showToast, getStudiesStatus, onRetryStudies, persistStudy, persistDelete } = deps;
   const root = document.getElementById("study-root");
   let open = false;
   let studyId = null;
@@ -65,6 +65,13 @@ export function createStudyPage(deps) {
     render();
   }
 
+  function saveStudy(study) {
+    if (!study || typeof persistStudy !== "function") return;
+    void persistStudy(study).then((result) => {
+      if (result && result.ok === false) showToast(result.message, true);
+    });
+  }
+
   function play(spec) {
     const study = current();
     if (!study || !chess) return;
@@ -75,6 +82,7 @@ export function createStudyPage(deps) {
     path.push(mv.san);
     stack.push({ from: mv.from, to: mv.to });
     sel = null;
+    saveStudy(getStudy(study.id));
     render();
   }
 
@@ -213,8 +221,13 @@ export function createStudyPage(deps) {
 
   function render() {
     if (!open || !root) return;
+    const status = typeof getStudiesStatus === "function" ? getStudiesStatus() : "ready";
+    if (status === "signed-out" || status === "loading" || status === "error") {
+      root.innerHTML = studiesGateHtml(status, escapeHtml);
+      return;
+    }
     const study = current();
-    if (!study) {
+    if (!study || status === "empty") {
       root.innerHTML = emptyHtml();
       return;
     }
@@ -369,16 +382,23 @@ export function createStudyPage(deps) {
         else if (act === "next") forward();
         else if (act === "cut") {
           updateStudy(study.id, (s) => cutAt(s, path));
+          saveStudy(getStudy(study.id));
           goTo(path.slice(0, -1));
         } else if (act === "explorer") onOpenExplorer({ color: study.color, path: path.slice() });
         else if (act === "pgn") copyPgn(study);
         else if (act === "delete") {
           if (!confirm(`Excluir o estudo “${study.name}”? As notas dele também somem.`)) return;
-          deleteStudy(study.id);
-          studyId = null;
-          chess = null;
-          render();
-          showToast("Estudo excluído.");
+          if (typeof persistDelete !== "function") return;
+          void persistDelete(study.id).then((result) => {
+            if (result && result.ok === false) {
+              showToast(result.message, true);
+              return;
+            }
+            studyId = null;
+            chess = null;
+            render();
+            showToast("Estudo excluído.");
+          });
         }
         return;
       }
@@ -398,6 +418,7 @@ export function createStudyPage(deps) {
         const line = study.lines[Number(promoteLine.dataset.stPromoteLine)];
         if (line) {
           updateStudy(study.id, (s) => promote(s, line));
+          saveStudy(getStudy(study.id));
           render();
         }
         return;
@@ -405,6 +426,7 @@ export function createStudyPage(deps) {
       const promoteMove = event.target.closest("[data-st-promote]");
       if (promoteMove) {
         updateStudy(study.id, (s) => promote(s, [...path, promoteMove.dataset.stPromote]));
+        saveStudy(getStudy(study.id));
         render();
         return;
       }
@@ -417,9 +439,17 @@ export function createStudyPage(deps) {
       if (sq) clickSquare(sq.dataset.sq);
     });
 
+    root.addEventListener("click", (event) => {
+      const retry = event.target.closest("[data-retry-studies]");
+      if (!retry || typeof onRetryStudies !== "function") return;
+      event.preventDefault();
+      onRetryStudies();
+    });
+
     root.addEventListener("input", (event) => {
       if (event.target.id !== "study-note" || !studyId || !chess) return;
       setNote(studyId, chess.fen(), event.target.value);
+      saveStudy(getStudy(studyId));
     });
 
     root.addEventListener("change", (event) => {
@@ -437,6 +467,7 @@ export function createStudyPage(deps) {
         updateStudy(studyId, (s) => {
           s.name = name;
         });
+        saveStudy(getStudy(studyId));
         render();
       }
     });

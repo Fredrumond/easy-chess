@@ -9,6 +9,7 @@ export const CLOUD_MESSAGES = {
   connection: "Sem conexão. Verifique a internet e tente de novo.",
   read: "Não foi possível carregar as partidas da conta. Tente de novo.",
   generic: "Não foi possível guardar as partidas na conta. Tente de novo.",
+  analysis: "Não foi possível guardar a análise na conta. Tente de novo.",
 };
 
 const SELECT_COLUMNS = [
@@ -31,6 +32,9 @@ const SELECT_COLUMNS = [
   "opening_ply",
   "time_control",
   "end_time",
+  "engine",
+  "orientation",
+  "account_number",
 ].join(", ");
 
 function asText(value) {
@@ -41,6 +45,19 @@ function asIso(value) {
   if (typeof value !== "string" || !value.trim()) return null;
   const ms = Date.parse(value);
   return Number.isFinite(ms) ? value : null;
+}
+
+function asEngine(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
+
+function asOrientation(value) {
+  return value === "white" || value === "black" ? value : null;
+}
+
+function asAccountNumber(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : null;
 }
 
 function isNetworkError(error) {
@@ -54,7 +71,9 @@ function isNetworkError(error) {
 
 export function mapCloudError(error, kind = "write") {
   if (isNetworkError(error)) return CLOUD_MESSAGES.connection;
-  return kind === "read" ? CLOUD_MESSAGES.read : CLOUD_MESSAGES.generic;
+  if (kind === "read") return CLOUD_MESSAGES.read;
+  if (kind === "analysis") return CLOUD_MESSAGES.analysis;
+  return CLOUD_MESSAGES.generic;
 }
 
 function fail(message) {
@@ -99,7 +118,9 @@ export function toAccountRow(game) {
 
 export function fromAccountRow(row) {
   const userId = asText(row?.user_id).trim();
-  return {
+  const engine = asEngine(row?.engine);
+  const number = asAccountNumber(row?.account_number);
+  const game = {
     id: asText(row?.id) || undefined,
     fingerprint: asText(row?.fingerprint).trim(),
     pgn: asText(row?.pgn),
@@ -119,9 +140,12 @@ export function fromAccountRow(row) {
     timeControl: asText(row?.time_control),
     endTime: asText(row?.end_time),
     patterns: {},
-    orientation: null,
+    orientation: asOrientation(row?.orientation),
     accountUserId: userId || undefined,
   };
+  if (engine) game.engine = engine;
+  if (number) game.number = number;
+  return game;
 }
 
 export function gamesEligibleForAccount(localGames, userId) {
@@ -165,8 +189,9 @@ export async function commitNewAccountGames({ games, upsertGames, knownFingerpri
       message: result?.message || CLOUD_MESSAGES.generic,
     };
   }
-  for (const game of fresh) game.accountUserId = current;
-  return { ok: true, added: fresh.length, skipped, games: fresh };
+  const saved = Array.isArray(result.games) ? result.games : fresh;
+  for (const game of saved) game.accountUserId = current;
+  return { ok: true, added: saved.length, skipped, games: saved };
 }
 
 export function mergeLocalWithAccount(localGames, accountGames) {
@@ -236,18 +261,41 @@ export function createCloudGames(deps = {}) {
       const rows = (Array.isArray(games) ? games : [])
         .map(toAccountRow)
         .filter((row) => row.fingerprint && row.pgn);
-      let count = 0;
+      const mapped = [];
       for (let i = 0; i < rows.length; i += UPSERT_BATCH_SIZE) {
         const batch = rows.slice(i, i + UPSERT_BATCH_SIZE);
-        const { error } = await client.from(CLOUD_GAMES_TABLE).upsert(batch, {
-          onConflict: "user_id,fingerprint",
-        });
+        const { data, error } = await client
+          .from(CLOUD_GAMES_TABLE)
+          .upsert(batch, {
+            onConflict: "user_id,fingerprint",
+          })
+          .select(SELECT_COLUMNS);
         if (error) return fail(mapCloudError(error));
-        count += batch.length;
+        for (const row of Array.isArray(data) ? data : []) mapped.push(fromAccountRow(row));
       }
-      return { ok: true, count };
+      return { ok: true, count: mapped.length, games: mapped };
     } catch (err) {
       return fail(mapCloudError(err));
+    }
+  }
+
+  async function saveGameAnalysis({ fingerprint, engine, orientation } = {}) {
+    if (!isAvailable()) return fail(CLOUD_MESSAGES.unavailable);
+    const key = asText(fingerprint).trim();
+    if (!key) return fail(CLOUD_MESSAGES.analysis);
+    try {
+      const client = getClient();
+      const { error } = await client
+        .from(CLOUD_GAMES_TABLE)
+        .update({
+          engine: asEngine(engine),
+          orientation: asOrientation(orientation),
+        })
+        .eq("fingerprint", key);
+      if (error) return fail(mapCloudError(error, "analysis"));
+      return { ok: true };
+    } catch (err) {
+      return fail(mapCloudError(err, "analysis"));
     }
   }
 
@@ -255,5 +303,6 @@ export function createCloudGames(deps = {}) {
     isAvailable,
     listGames,
     upsertGames,
+    saveGameAnalysis,
   };
 }

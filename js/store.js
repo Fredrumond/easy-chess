@@ -81,7 +81,7 @@ export function upsertLocalAnalysis(gameAnalyses, fingerprint, analysis) {
   return map;
 }
 
-function emptyWorkingStore(overrides = {}) {
+function emptyWorkingStore() {
   return {
     myName: "",
     compareMoveCount: 10,
@@ -90,76 +90,18 @@ function emptyWorkingStore(overrides = {}) {
     lastChessComSyncAt: null,
     gameAnalyses: {},
     games: [],
-    ...overrides,
   };
-}
-
-function workingStoreFromData(data, residualGames) {
-  const existingAnalyses = asAnalysesMap(data.gameAnalyses);
-  return emptyWorkingStore({
-    myName: typeof data.myName === "string" ? data.myName.trim() : "",
-    compareMoveCount: Number(data.compareMoveCount) > 0 ? Number(data.compareMoveCount) : 10,
-    compareLockstep: data.compareLockstep !== false,
-    importAnchor: data.importAnchor || null,
-    lastChessComSyncAt: parseLastChessComSyncAt(data.lastChessComSyncAt),
-    gameAnalyses: extractLegacyAnalyses(residualGames, existingAnalyses),
-    games: [],
-  });
-}
-
-function readResidualGames(data) {
-  return Array.isArray(data?.games) ? data.games.map((game) => normalizeAccountFields({ ...game })) : [];
 }
 
 export function loadStore() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const data = JSON.parse(raw);
-      return workingStoreFromData(data, readResidualGames(data));
-    }
+    localStorage.getItem(STORAGE_KEY);
+    localStorage.getItem(LEGACY_KEY);
   } catch (_) {}
-
-  try {
-    const old = JSON.parse(localStorage.getItem(LEGACY_KEY) || "[]");
-    if (Array.isArray(old) && old.length) {
-      const residualGames = old.map((game) =>
-        normalizeAccountFields({ ...game, patterns: game.patterns || {}, number: game.number || 0 })
-      );
-      const migrated = {
-        myName: "",
-        compareMoveCount: 10,
-        compareLockstep: true,
-        lastChessComSyncAt: null,
-        gameAnalyses: extractLegacyAnalyses(residualGames, {}),
-        games: residualGames,
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
-      return workingStoreFromData(migrated, residualGames);
-    }
-  } catch (_) {}
-
   return emptyWorkingStore();
 }
 
-export function saveStore(payload) {
-  let residualGames;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const existing = JSON.parse(raw);
-      if (Array.isArray(existing.games)) residualGames = existing.games;
-    }
-  } catch (_) {}
-
-  const next = {
-    myName: typeof payload?.myName === "string" ? payload.myName : "",
-    compareMoveCount: Number(payload?.compareMoveCount) > 0 ? Number(payload.compareMoveCount) : 10,
-    compareLockstep: payload?.compareLockstep !== false,
-    importAnchor: payload?.importAnchor || null,
-    lastChessComSyncAt: parseLastChessComSyncAt(payload?.lastChessComSyncAt),
-    gameAnalyses: asAnalysesMap(payload?.gameAnalyses),
-  };
-  if (residualGames) next.games = residualGames;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+export function saveStore(_payload) {
+  /* Nick, análises, âncora, carimbo e compare não são mais fonte de trabalho.
+     Chaves residuais já presentes no JSON permanecem intactas. */
 }

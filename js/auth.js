@@ -183,8 +183,7 @@ export function createAuth(deps = {}) {
     if (typeof client.auth.onAuthStateChange === "function") {
       try {
         client.auth.onAuthStateChange((_event, raw) => {
-          session = sessionFrom(raw);
-          emit();
+          setSession(sessionFrom(raw));
         });
       } catch {
         /* ignora */
