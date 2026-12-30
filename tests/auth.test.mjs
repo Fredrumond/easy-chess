@@ -5,8 +5,10 @@ import { AUTH_MESSAGES, createAuth, isPublicClientKey, mapAuthError } from "../j
 const EMAIL = "ana@example.com";
 const PASSWORD = "segredo-forte-123";
 
-function sessionOf(email) {
-  return { user: { email } };
+const USER_ID = "11111111-1111-1111-1111-111111111111";
+
+function sessionOf(email, id = USER_ID) {
+  return { user: { email, id } };
 }
 
 function fakeJwt(role) {
@@ -60,6 +62,7 @@ describe("createAuth sem configuração", () => {
       supabasePublishableKey: "sb_publishable_test",
     });
     assert.equal(auth.isConfigured(), false);
+    assert.equal(auth.getClient(), null);
     await assert.doesNotReject(() => auth.start());
     assert.equal(auth.getSession(), null);
     const result = await auth.signIn({ email: EMAIL, password: PASSWORD });
@@ -94,6 +97,7 @@ describe("signUp e signIn com cliente mockado", () => {
     const result = await auth.signUp({ email: EMAIL, password: PASSWORD });
     assert.equal(result.ok, true);
     assert.equal(auth.getSession()?.email, EMAIL);
+    assert.equal(auth.getSession()?.userId, USER_ID);
     assert.notEqual(auth.getSession()?.email, PASSWORD);
     assertNoSecret(result);
   });
@@ -197,6 +201,19 @@ describe("signUp e signIn com cliente mockado", () => {
     assertNoSecret(result);
   });
 
+  it("cadastro sem id no usuário omite userId", async () => {
+    const auth = configured({
+      async signUp({ email }) {
+        return { data: { user: { email }, session: { user: { email } } }, error: null };
+      },
+    });
+    const result = await auth.signUp({ email: EMAIL, password: PASSWORD });
+    assert.equal(result.ok, true);
+    assert.equal(auth.getSession()?.email, EMAIL);
+    assert.equal(Object.hasOwn(auth.getSession(), "userId"), false);
+    assertNoSecret(result);
+  });
+
   it("entrar e sair atualizam a sessão", async () => {
     const auth = configured({
       async signInWithPassword({ email }) {
@@ -268,6 +285,7 @@ describe("chave pública e opções do cliente", () => {
       createClient: createClientStub(),
     });
     assert.equal(auth.isConfigured(), false);
+    assert.equal(auth.getClient(), null);
     const result = await auth.signIn({ email: EMAIL, password: PASSWORD });
     assert.equal(result.ok, false);
     assert.equal(result.message, AUTH_MESSAGES.unavailable);
@@ -284,6 +302,7 @@ describe("chave pública e opções do cliente", () => {
       }),
     });
     assert.equal(auth.isConfigured(), true);
+    assert.equal(auth.getClient() == null, false);
     assert.equal(seen?.options?.auth?.persistSession, true);
     assert.equal(seen?.options?.auth?.autoRefreshToken, true);
     assert.equal(seen?.options?.auth?.detectSessionInUrl, false);

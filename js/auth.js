@@ -90,7 +90,10 @@ export function mapAuthError(error) {
 function sessionFrom(raw) {
   const email = raw?.user?.email;
   if (typeof email !== "string" || !email.trim()) return null;
-  return { email: email.trim() };
+  const userId = asText(raw?.user?.id).trim();
+  const next = { email: email.trim() };
+  if (userId) next.userId = userId;
+  return next;
 }
 
 function sessionFromData(data) {
@@ -138,14 +141,20 @@ export function createAuth(deps = {}) {
   }
 
   function setSession(next) {
-    const prev = session?.email ?? null;
+    const prevEmail = session?.email ?? null;
+    const prevUserId = session?.userId ?? null;
     const email = next?.email ?? null;
+    const userId = next?.userId ?? null;
     session = next;
-    if (prev !== email) emit();
+    if (prevEmail !== email || prevUserId !== userId) emit();
   }
 
   function isConfigured() {
     return Boolean(client && client.auth);
+  }
+
+  function getClient() {
+    return client;
   }
 
   function getSession() {
@@ -222,6 +231,7 @@ export function createAuth(deps = {}) {
 
   return {
     isConfigured,
+    getClient,
     getSession,
     signUp,
     signIn,
